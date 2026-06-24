@@ -35,8 +35,13 @@ struct TrainConfig {
   float w_init = 0.3f;                 // initial weight scale (uniform [0, w_init])
   float w_max = 4.0f;                  // weight clamp magnitude
   float surrogate_scale = 0.3f;        // gamma in the triangular surrogate
-  float feedback_scale = 1.0f;         // random-feedback matrix scale
+  float feedback_scale = 1.0f;         // feedback magnitude (random B, or |fb| for SAL)
   bool train_hidden = true;            // false => readout-only (reservoir mode)
+  // Structure-Aligned Learning (SAL): route credit along the graph itself
+  // instead of a random feedback matrix, and align eligibility to delays.
+  bool structural_feedback = false;    // L_hidden routed back through real synapses
+                                       //   (fb = feedback_scale * sign(w), no transport)
+  bool delay_aligned_elig = false;     // eligibility pairs psi_post(t) with tr_pre(t - d_s)
   uint64_t seed = 1;
 };
 
@@ -77,7 +82,8 @@ class Trainer {
   std::vector<float> w_;               // signed weight per synapse
   std::vector<long long> syn_deliv_;   // per-synapse spike deliveries (training)
   std::vector<long long> neur_fire_;   // per-neuron firings (training)
-  std::vector<float> B_;               // [num_internal * classes] random feedback
+  std::vector<float> B_;               // [num_internal * classes] random feedback (DFA)
+  std::vector<float> b_syn_;           // SAL: fixed per-synapse feedback weight
   std::vector<int> internal_idx_;      // internal neuron id -> row in B_ (or -1)
   int classes_ = 0;
 

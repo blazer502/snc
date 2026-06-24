@@ -35,6 +35,15 @@ Trainer::Trainer(const SNNGraph& graph, const TrainConfig& cfg)
   std::normal_distribution<float> bn(0.0f, cfg_.feedback_scale);
   B_.resize(static_cast<std::size_t>(n_internal) * classes_);
   for (float& b : B_) b = bn(rng);
+
+  // SAL: fixed random feedback weight per synapse. Credit is routed along the
+  // real topology (structure-respecting), but the feedback weights are FIXED --
+  // like feedback alignment -- so the deep credit path is a stable target rather
+  // than the moving sign(w) of the live weights.
+  if (cfg_.structural_feedback) {
+    b_syn_.resize(g_.num_synapses());
+    for (float& b : b_syn_) b = bn(rng);
+  }
 }
 
 void Trainer::set_weights(const std::vector<float>& w) {
@@ -71,6 +80,10 @@ void Trainer::run_sample(const std::vector<float>& x, uint64_t sample_seed,
   std::vector<int> refr(n, 0);
   std::vector<unsigned char> fired(n, 0);
   std::vector<float> ring(static_cast<std::size_t>(ring_len) * n, 0.0f);
+  // SAL: history of pre-traces so eligibility can read tr_pre(t - delay).
+  std::vector<float> tr_ring;
+  if (cfg_.delay_aligned_elig)
+    tr_ring.assign(static_cast<std::size_t>(ring_len) * n, 0.0f);
 
   // Encode this sample into a per-step injection schedule.
   auto evs = encode(cfg_.encoder, x.data(), g_.num_input_channels, T, cfg_.enc,
@@ -124,9 +137,23 @@ void Trainer::run_sample(const std::vector<float>& x, uint64_t sample_seed,
     // Low-passed pre-spike trace (bounded ~[0,1] at steady firing).
     for (int j = 0; j < n; ++j)
       tr[j] = decay * tr[j] + (1.0f - decay) * (fired[j] ? 1.0f : 0.0f);
+    if (cfg_.delay_aligned_elig) {
+      float* trslot = &tr_ring[static_cast<std::size_t>(t % ring_len) * n];
+      for (int j = 0; j < n; ++j) trslot[j] = tr[j];
+    }
 
     // Eligibility: E_s += psi_post(s) * tr_pre(s).  (pre = the CSR row owner)
-    if (elig) {
+    // SAL delay-aligned variant pairs psi_post(t) with the pre-trace from
+    // exactly delay[e] steps ago, i.e. when that pre-spike reaches the post.
+    if (elig && cfg_.delay_aligned_elig) {
+      for (int i = 0; i < n; ++i)
+        for (int e = rp[i]; e < rp[i + 1]; ++e) {
+          const int th = t - del[e];
+          if (th < 0) continue;
+          const float trv = tr_ring[static_cast<std::size_t>(th % ring_len) * n + i];
+          if (trv != 0.0f) (*elig)[e] += static_cast<double>(psi[post[e]]) * trv;
+        }
+    } else if (elig) {
       for (int i = 0; i < n; ++i) {
         const float tri = tr[i];
         if (tri == 0.0f) continue;
@@ -161,18 +188,39 @@ void Trainer::apply_update(const std::vector<double>& elig,
   std::vector<float> delta(classes_);
   for (int k = 0; k < classes_; ++k) delta[k] = p[k] - (k == label ? 1.0f : 0.0f);
 
-  // Per-neuron learning signal L_j.
+  // Per-neuron learning signal L_j. Output neurons carry the softmax error.
   std::vector<float> L(g_.num_neurons, 0.0f);
-  for (int j = 0; j < g_.num_neurons; ++j) {
+  for (int j = 0; j < g_.num_neurons; ++j)
     if (g_.role[j] == GraphRole::OUTPUT && g_.channel[j] >= 0 &&
-        g_.channel[j] < classes_) {
+        g_.channel[j] < classes_)
       L[j] = delta[g_.channel[j]];
-    } else if (cfg_.train_hidden && internal_idx_[j] >= 0) {
-      const float* b = &B_[static_cast<std::size_t>(internal_idx_[j]) * classes_];
+
+  if (cfg_.train_hidden && cfg_.structural_feedback) {
+    // SAL: route the error backward along the *actual* synapses, with feedback
+    // weights co-located with the forward anatomy (sign-symmetric, no weight
+    // transport). A reverse sweep over a feed-forward neuron ordering (post > pre)
+    // finalises each L[post] before it is read.
+    const auto& rp = g_.row_ptr;
+    for (int i = g_.num_neurons - 1; i >= 0; --i) {
+      if (g_.role[i] == GraphRole::OUTPUT) continue;  // keep delta at the readout
       float s = 0.0f;
-      for (int k = 0; k < classes_; ++k) s += b[k] * delta[k];
-      L[j] = s;
+      for (int e = rp[i]; e < rp[i + 1]; ++e)
+        s += b_syn_[e] * L[g_.post_ids[e]];
+      // Variance-preserving normalisation by sqrt(out-degree): feedback summed
+      // over fan-out would otherwise grow geometrically with depth and diverge
+      // (a single random matrix can't, but a routed multi-hop path can).
+      const int deg = rp[i + 1] - rp[i];
+      L[i] = deg > 0 ? s / std::sqrt(static_cast<float>(deg)) : 0.0f;
     }
+  } else if (cfg_.train_hidden) {
+    // Baseline: random direct feedback alignment (DFA).
+    for (int j = 0; j < g_.num_neurons; ++j)
+      if (g_.role[j] != GraphRole::OUTPUT && internal_idx_[j] >= 0) {
+        const float* b = &B_[static_cast<std::size_t>(internal_idx_[j]) * classes_];
+        float s = 0.0f;
+        for (int k = 0; k < classes_; ++k) s += b[k] * delta[k];
+        L[j] = s;
+      }
   }
 
   // Gradient-descent step: w_s -= lr * L_post(s) * E_s / T  (T-normalised).

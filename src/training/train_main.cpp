@@ -52,6 +52,8 @@ struct Options {
   float gain = 1.0f;
   float inhib = 0.2f;
   float feedback = 1.0f;
+  std::string feedback_mode = "random";  // random (DFA) | structural (SAL)
+  int delay_elig = 0;                    // SAL: delay-aligned eligibility (1/0)
   uint64_t seed = 1;
 };
 
@@ -115,6 +117,8 @@ Options parse(int argc, char** argv) {
     if (arg_v(i, argc, argv, "--gain", o.gain)) continue;
     if (arg_v(i, argc, argv, "--inhib", o.inhib)) continue;
     if (arg_v(i, argc, argv, "--feedback", o.feedback)) continue;
+    if (arg_str(i, argc, argv, "--feedback-mode", o.feedback_mode)) continue;
+    if (arg_v(i, argc, argv, "--delay-elig", o.delay_elig)) continue;
     if (arg_v(i, argc, argv, "--seed", o.seed)) continue;
     std::fprintf(stderr, "unknown arg: %s\n", a.c_str());
     usage();
@@ -201,6 +205,8 @@ int main(int argc, char** argv) {
   cfg.surrogate_scale = o.gamma;
   cfg.feedback_scale = o.feedback;
   cfg.train_hidden = (o.train_mode != "readout");
+  cfg.structural_feedback = (o.feedback_mode == "structural");
+  cfg.delay_aligned_elig = (o.delay_elig != 0);
   cfg.seed = o.seed;
 
   GraphStats gs = compute_stats(g);
