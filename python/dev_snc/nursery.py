@@ -16,6 +16,7 @@ and `pixel_factored` perception modes (see docs/nursery-pixels.md), where colour
 and shape are entangled in raw RGB patches.
 """
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Optional
 
 import numpy as np
@@ -27,10 +28,13 @@ SHAPES = ("circle", "square", "triangle")
 COLOR_RGB = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 1.0, 0.0))
 
 
+@lru_cache(maxsize=None)
 def render(color: int, shape: int, size: int = 8) -> np.ndarray:
     """Render an object as a size x size x 3 RGB patch: its shape drawn in its
     colour on a black background. A pixel-level observation for the visual center
-    (plan §12.4), where colour and shape are entangled in the raw pixels."""
+    (plan §12.4), where colour and shape are entangled in the raw pixels. Cached:
+    the returned array is treated as read-only by all callers (composited/encoded,
+    never mutated)."""
     c = (size - 1) / 2.0
     patch = np.zeros((size, size, 3), dtype=np.float32)
     rgb = COLOR_RGB[color]

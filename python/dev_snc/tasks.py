@@ -182,6 +182,79 @@ def run_scene_naming(cfg: AgentConfig, distractors: int = 0, epochs: int = 50,
             "seen_pos": acc(train_pos), "heldout_pos": acc(test_pos)}
 
 
+def run_attention_search(cfg: AgentConfig, n_objects: int = 2, episodes: int = 3000,
+                         data_seed: int = 0) -> dict:
+    """Learn *where to look*. A reward-modulated fixation policy (the plan's
+    eyes.focus/track) sees a coarse peripheral view of the scene and picks a cell to
+    fixate; if it lands on an object it is rewarded and the crop is named. This turns
+    the scene phase's *oracle* attention into a learned capability: the agent finds
+    the object itself. Compared against an untrained (random) fixation."""
+    from .navigation import MotorCenter
+    from .nursery import COLORS, SHAPES, render_scene
+
+    nc, ns = len(COLORS), len(SHAPES)
+    groups = [list(range(nc)), list(range(nc, nc + ns))]
+    cfg_scene = AgentConfig(**{**cfg.__dict__, "perception": "scene_attention"})
+    agent = DevelopmentalAgent(n_words=nc + ns, groups=groups, cfg=cfg_scene)  # names crops
+    C, O = cfg.canvas_size, cfg.obj_size
+    cells = [(px, py) for px in range(0, C - O + 1, O) for py in range(0, C - O + 1, O)]
+    ncell = len(cells)
+    fix = MotorCenter(ncell, ncell, lr=0.2, seed=cfg.seed + 11)  # peripheral -> fixation cell
+    rng = np.random.default_rng(data_seed)
+
+    def peripheral(img):        # coarse "where is stuff" view: per-cell mean intensity
+        return np.array([img[py:py + O, px:px + O].mean() for (px, py) in cells], dtype=np.float32)
+
+    def scene():
+        idx = rng.choice(ncell, min(n_objects, ncell), replace=False)
+        objs = {int(i): (int(rng.integers(nc)), int(rng.integers(ns))) for i in idx}
+        img = render_scene([(objs[i][0], objs[i][1], cells[i][0], cells[i][1]) for i in objs], C, O)
+        return img, objs
+
+    def crop(img, cell):
+        px, py = cells[cell]
+        return img[py:py + O, px:px + O]
+
+    def target(c, s):
+        t = np.zeros(nc + ns, dtype=np.float32)
+        t[c] = 1.0
+        t[nc + s] = 1.0
+        return t
+
+    # train: fixation by reward + naming on the crops it lands on.
+    for ep in range(episodes):
+        if ep and ep % 200 == 0:
+            agent.consolidate()
+        img, objs = scene()
+        code = peripheral(img)
+        a, pi = fix.act(code)
+        fix.learn(code, a, pi, 1.0 if a in objs else 0.0)
+        if a in objs:
+            c, s = objs[a]
+            agent.teach(crop(img, a), target(c, s))
+
+    def evaluate(select):
+        fix_ok = fn_ok = 0
+        for _ in range(400):
+            img, objs = scene()
+            code = peripheral(img)
+            a = select(code)
+            fix_ok += a in objs
+            if a in objs:
+                c, s = objs[a]
+                pred = agent.name(crop(img, a))
+                fn_ok += int(pred[0] == c and pred[1] == nc + s)
+        return fix_ok / 400, fn_ok / 400
+
+    fx_l, fn_l = evaluate(lambda code: int(np.argmax(fix.W @ code)))   # learned policy
+    fx_h, fn_h = evaluate(lambda code: int(np.argmax(code)))           # brightest-cell heuristic
+    fx_r, fn_r = evaluate(lambda code: int(rng.integers(ncell)))       # random
+    return {"task": "attention_search", "n_objects": n_objects,
+            "fixation_learned": fx_l, "find_name_learned": fn_l,
+            "fixation_heuristic": fx_h, "find_name_heuristic": fn_h,
+            "fixation_random": fx_r, "find_name_random": fn_r}
+
+
 # ---------------------------------------------------------------------------
 # Task 2: continual (class-incremental) learning / catastrophic forgetting
 # ---------------------------------------------------------------------------

@@ -10,10 +10,11 @@ import argparse
 import sys
 
 from dev_snc.agent import AgentConfig, DevelopmentalAgent
-from dev_snc.experiment import (format_consolidation, format_factored,
-                                format_navigation, format_permanence, format_pixel,
-                                format_scene, format_structural_consolidation,
-                                format_tables, run_consolidation_suite,
+from dev_snc.experiment import (format_attention, format_consolidation,
+                                format_factored, format_navigation, format_permanence,
+                                format_pixel, format_scene,
+                                format_structural_consolidation, format_tables,
+                                run_attention_suite, run_consolidation_suite,
                                 run_factored_suite, run_navigation_suite,
                                 run_permanence_suite, run_pixel_suite, run_scene_suite,
                                 run_structural_consolidation_suite, run_suite)
@@ -50,6 +51,7 @@ def main(argv=None):
     ap.add_argument("--naming-epochs", type=int, default=40)
     ap.add_argument("--forget-epochs", type=int, default=25)
     ap.add_argument("--scene-seeds", type=int, default=4, help="seeds for the richer-scenes table (0 to skip)")
+    ap.add_argument("--attn-seeds", type=int, default=3, help="seeds for the learned-attention table (0 to skip)")
     ap.add_argument("--nav-seeds", type=int, default=4, help="seeds for the navigation table (0 to skip)")
     ap.add_argument("--perm-seeds", type=int, default=4, help="seeds for the object-permanence table (0 to skip)")
     ap.add_argument("--consol-seeds", type=int, default=8, help="seeds for the consolidation table (0 to skip)")
@@ -74,6 +76,9 @@ def main(argv=None):
     if args.scene_seeds > 0:
         print()
         print(format_scene(run_scene_suite(range(args.scene_seeds))))
+    if args.attn_seeds > 0:
+        print()
+        print(format_attention(run_attention_suite(range(args.attn_seeds))))
     if args.nav_seeds > 0:
         print()
         print(format_navigation(run_navigation_suite(range(args.nav_seeds))))

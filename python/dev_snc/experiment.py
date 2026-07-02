@@ -128,6 +128,33 @@ def format_scene(out) -> str:
     return "\n".join(L)
 
 
+def run_attention_suite(seeds=range(6), n_objects=(1, 2, 3)):
+    """Learned fixation: find and name an object, vs. an untrained (random) policy."""
+    from .tasks import run_attention_search
+    out = {}
+    for k in n_objects:
+        out[k] = [run_attention_search(AgentConfig(seed=s), n_objects=k, data_seed=s)
+                  for s in seeds]
+    return out
+
+
+def format_attention(out) -> str:
+    L = ["Learned attention  (fixation success = land on an object, mean over seeds)"]
+    L.append(f"  {'scene':<14} {'learned':>9} {'brightest-cell':>15} {'random':>9} "
+             f"{'find+name (learned)':>21}")
+    for k in sorted(out):
+        rows = out[k]
+        fl, _ = _mean_std(rows, "fixation_learned")
+        fh, _ = _mean_std(rows, "fixation_heuristic")
+        fr, _ = _mean_std(rows, "fixation_random")
+        nl, _ = _mean_std(rows, "find_name_learned")
+        L.append(f"  {str(k) + ' object(s)':<14} {fl:>9.2f} {fh:>15.2f} {fr:>9.2f} {nl:>21.2f}")
+    L.append("  (the peripheral view already localizes objects: a zero-parameter brightest-cell "
+             "heuristic ties the learned policy. The result is that the reward rule *learns* this "
+             "mapping with no position given -- not that visual search is solved.)")
+    return "\n".join(L)
+
+
 def run_navigation_suite(seeds=range(4), name_epochs=40, motor_episodes=1500):
     """Fetch-the-named-object with the cross-modal pathway on vs. off (lesion)."""
     from .tasks import run_navigation

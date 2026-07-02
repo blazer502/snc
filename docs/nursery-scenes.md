@@ -78,9 +78,12 @@ Name the target object in a 24×24 scene of 8×8 objects. Means over 8 seeds.
 ## Limitations & next steps
 
 - **Attention here is an oracle**: the target's position is known, and `focus` crops
-  there. The agent does not *learn where to look*. Learned, goal-driven attention
-  (drive the crop from a saliency/target signal, or let the spatial center propose
-  fixations) is the honest next step — the body API already names `eyes.track`.
+  there. The agent does not *learn where to look*. **Update:** learned attention is
+  now built — see [nursery-attention.md](nursery-attention.md); a reward-modulated
+  fixation policy learns to fixate on objects from reward with no position given
+  (find+name 1.00 vs k/9 random), removing the oracle — though on an easy peripheral
+  view where a brightest-cell heuristic ties. Learned peripheral features and
+  top-down search remain open.
 - Objects sit on a non-overlapping position grid, so occlusion of the *target* is
   not yet stressed; overlapping objects and partial occlusion are the harder case.
 - Fixed object scale and a procedural renderer; scale variation and real image

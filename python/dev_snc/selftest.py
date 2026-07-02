@@ -12,8 +12,9 @@ import numpy as np
 from .agent import AgentConfig, DevelopmentalAgent
 from .centers import write_graph_bin
 from .nursery import Nursery, Obj
-from .tasks import (run_consolidation, run_forgetting, run_naming, run_navigation,
-                    run_permanence, run_scene_naming, run_structural_consolidation)
+from .tasks import (run_attention_search, run_consolidation, run_forgetting,
+                    run_naming, run_navigation, run_permanence, run_scene_naming,
+                    run_structural_consolidation)
 
 
 def _check(name, cond):
@@ -150,6 +151,16 @@ def _scenes():
            np.mean([r["heldout_pos"] for r in at]) > np.mean([r["heldout_pos"] for r in sc]) + 0.4)
 
 
+def _learned_attention():
+    r = [run_attention_search(AgentConfig(seed=s), n_objects=2, episodes=2000, data_seed=s)
+         for s in range(3)]
+    _check("attention: the fixation policy learns to find objects (>= 0.9)",
+           np.mean([x["fixation_learned"] for x in r]) >= 0.9)
+    _check("attention: learned fixation beats random on find-and-name",
+           np.mean([x["find_name_learned"] for x in r]) >
+           np.mean([x["find_name_random"] for x in r]) + 0.4)
+
+
 def _structural_consolidation():
     rows = [run_structural_consolidation(AgentConfig(seed=s), data_seed=s) for s in range(4)]
     st = np.mean([r["struct_seen"] for r in rows])
@@ -169,7 +180,8 @@ def run_selftest() -> int:
     print("Developmental Multicenter SNC v1 -- self-test")
     for section in (_env_determinism, _graph_roundtrip, _learning_and_transfer,
                     _structural_efficiency, _factored_visual, _pixel_perception, _scenes,
-                    _navigation, _permanence, _consolidation, _structural_consolidation):
+                    _learned_attention, _navigation, _permanence, _consolidation,
+                    _structural_consolidation):
         print(f"\n{section.__name__[1:]}:")
         section()
     print("\nAll self-tests passed.")
