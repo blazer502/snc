@@ -34,7 +34,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .centers import Center, MulticenterGraph
-from .plasticity import SparseConn, VisualEncoder, softmax
+from .plasticity import FactoredVisualEncoder, SparseConn, VisualEncoder, softmax
 
 
 @dataclass
@@ -45,6 +45,8 @@ class AgentConfig:
     v_size: int = 256               # visual center neurons
     v_active: int = 12              # k-winners that spike per object
     in_dim: int = 7                 # feature dim (color + shape one-hots)
+    factored_visual: bool = False   # attribute-factored code vs entangled random
+    color_dim: int = 4              # split point of the feature vector (colours)
     vl_budget: int = 200            # V->L synapses (sparse pathways)
     lv_budget: int = 200            # L->V synapses
     lr: float = 0.3                 # delta-rule learning rate (naming)
@@ -67,7 +69,11 @@ class DevelopmentalAgent:
         dense = (cfg.structure == "merged")
         structural = (cfg.plasticity == "structural")
 
-        self.vis = VisualEncoder(cfg.in_dim, cfg.v_size, cfg.v_active, seed=cfg.seed)
+        if cfg.factored_visual:
+            self.vis = FactoredVisualEncoder(cfg.color_dim, cfg.in_dim - cfg.color_dim,
+                                             cfg.v_size, cfg.v_active, seed=cfg.seed)
+        else:
+            self.vis = VisualEncoder(cfg.in_dim, cfg.v_size, cfg.v_active, seed=cfg.seed)
         # naming: post = word (L), pre = visual (V)
         self.vl = SparseConn("visual->lang", cfg.v_size, self.L, cfg.vl_budget,
                              structural=structural, dense=dense, seed=cfg.seed + 1)

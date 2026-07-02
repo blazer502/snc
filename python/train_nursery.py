@@ -10,9 +10,10 @@ import argparse
 import sys
 
 from dev_snc.agent import AgentConfig, DevelopmentalAgent
-from dev_snc.experiment import (format_consolidation, format_navigation,
-                                format_permanence, format_structural_consolidation,
-                                format_tables, run_consolidation_suite,
+from dev_snc.experiment import (format_consolidation, format_factored,
+                                format_navigation, format_permanence,
+                                format_structural_consolidation, format_tables,
+                                run_consolidation_suite, run_factored_suite,
                                 run_navigation_suite, run_permanence_suite,
                                 run_structural_consolidation_suite, run_suite)
 
@@ -64,6 +65,8 @@ def main(argv=None):
 
     results = run_suite(range(args.seeds), args.naming_epochs, args.forget_epochs)
     print(format_tables(results))
+    print()
+    print(format_factored(run_factored_suite(range(args.seeds), args.naming_epochs)))
     if args.nav_seeds > 0:
         print()
         print(format_navigation(run_navigation_suite(range(args.nav_seeds))))

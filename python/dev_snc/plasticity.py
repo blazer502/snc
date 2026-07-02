@@ -67,6 +67,41 @@ class VisualEncoder:
         return kwta(self.P @ features.astype(np.float32), self.active)
 
 
+class FactoredVisualEncoder:
+    """Attribute-factored sparse code: separate neuron sub-populations encode the
+    colour and shape fields of the feature vector (feature-map-like columns).
+
+    Because the colour- and shape-selective neurons are disjoint, the cross-modal
+    naming pathway can learn each attribute from its own neurons and so generalize
+    to *unseen* colour x shape combinations -- a colour seen with other shapes still
+    drives its colour neurons. The entangled random projection of `VisualEncoder`
+    cannot: it mixes the two attributes into conjunction-specific codes. This is a
+    structured-representation prior (the plan's visual center organized into feature
+    maps), not learned disentanglement."""
+
+    def __init__(self, color_dim: int, shape_dim: int, size: int, active: int, seed: int = 0):
+        self.color_dim, self.shape_dim = color_dim, shape_dim
+        self.size = size
+        self.size_c = size // 2
+        self.size_s = size - self.size_c
+        # split the spike budget evenly; never exceed `active` in total.
+        self.active_c = active // 2
+        self.active_s = active - self.active_c
+        rng = np.random.default_rng(seed)
+        self.Pc = rng.standard_normal((self.size_c, color_dim)).astype(np.float32)
+        self.Pc /= np.linalg.norm(self.Pc, axis=0, keepdims=True) + 1e-8
+        self.Ps = rng.standard_normal((self.size_s, shape_dim)).astype(np.float32)
+        self.Ps /= np.linalg.norm(self.Ps, axis=0, keepdims=True) + 1e-8
+
+    def encode(self, features: np.ndarray) -> np.ndarray:
+        f = features.astype(np.float32)
+        fc = f[:self.color_dim]
+        fs = f[self.color_dim:self.color_dim + self.shape_dim]
+        xc = kwta(self.Pc @ fc, self.active_c)
+        xs = kwta(self.Ps @ fs, self.active_s)
+        return np.concatenate([xc, xs])
+
+
 @dataclass
 class StructReport:
     """One structural-plasticity step's outcome (mirrors snc::StructReport)."""

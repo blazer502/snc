@@ -135,8 +135,10 @@ objects, so low variance); `all_acc` is accuracy over all classes.
   color×shape combinations sits at 0.42 (proposed) / 0.50 (dense), above the 0.06
   lesion floor and joint chance ≈0.08 but far from solved. v1 demonstrates
   associative grounding and efficient continual learning, not yet strong
-  compositional generalization (plan §11 Risk 3). Closing it — a factored visual
-  code / factored pathways — is future work.
+  compositional generalization (plan §11 Risk 3). **Update:** this is now closed —
+  a factored (attribute-selective) visual code lifts unseen-combo naming from 0.42
+  to 1.00; see [nursery-factored.md](nursery-factored.md). The limitation was
+  representational, not a flaw in the cross-modal mechanism.
 
 ## Mapping to the research questions
 

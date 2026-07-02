@@ -159,8 +159,10 @@ def run_forgetting(cfg: AgentConfig, epochs: int = 25, data_seed: int = 0,
 
 
 def _with_in_dim(cfg: AgentConfig) -> AgentConfig:
-    if cfg.in_dim != feature_dim():
-        cfg = AgentConfig(**{**cfg.__dict__, "in_dim": feature_dim()})
+    # keep the feature dim and the colour/shape split point tied to the vocabulary,
+    # so the factored encoder aligns even if COLORS/SHAPES change.
+    if cfg.in_dim != feature_dim() or cfg.color_dim != len(COLORS):
+        cfg = AgentConfig(**{**cfg.__dict__, "in_dim": feature_dim(), "color_dim": len(COLORS)})
     return cfg
 
 
@@ -398,10 +400,13 @@ def _property_setup(cfg: AgentConfig, holdout: int, rng):
     a colour-determined binary property (so it can generalize across shape), and a
     colour-covering train / held-out split. Returns (true, train, heldout, code)."""
     from .nursery import COLORS, SHAPES, Obj
-    from .plasticity import VisualEncoder
+    from .plasticity import FactoredVisualEncoder, VisualEncoder
 
     nc, ns = len(COLORS), len(SHAPES)
-    enc = VisualEncoder(feature_dim(), cfg.v_size, cfg.v_active, seed=cfg.seed)
+    if cfg.factored_visual:
+        enc = FactoredVisualEncoder(nc, ns, cfg.v_size, cfg.v_active, seed=cfg.seed)
+    else:
+        enc = VisualEncoder(feature_dim(), cfg.v_size, cfg.v_active, seed=cfg.seed)
     types = [(c, s) for c in range(nc) for s in range(ns)]
     color_prop = {c: int(rng.integers(2)) for c in range(nc)}
     true = {t: color_prop[t[0]] for t in types}

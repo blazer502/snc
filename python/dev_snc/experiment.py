@@ -46,6 +46,30 @@ def run_suite(seeds=range(8), naming_epochs=40, forget_epochs=25):
     return results
 
 
+def run_factored_suite(seeds=range(12), epochs=40):
+    """Compositional naming with an entangled vs. an attribute-factored visual code."""
+    from .tasks import run_naming
+    out = {}
+    for fac in (False, True):
+        out[fac] = [run_naming(AgentConfig(seed=s, factored_visual=fac), epochs=epochs, data_seed=s)
+                    for s in seeds]
+    return out
+
+
+def format_factored(out) -> str:
+    L = ["Factored visual code  (compositional naming, mean over seeds)"]
+    L.append(f"  {'visual code':<30} {'naming':>8} {'generalization':>15} {'recall':>8}")
+    for fac, label in [(False, "entangled (random proj)"), (True, "factored (feature maps)")]:
+        rows = out[fac]
+        tr, _ = _mean_std(rows, "train_acc")
+        gn, _ = _mean_std(rows, "gen_acc")
+        rc, _ = _mean_std(rows, "retrieval_acc")
+        L.append(f"  {label:<30} {tr:>8.2f} {gn:>15.2f} {rc:>8.2f}")
+    L.append("  (generalization = naming unseen colour x shape combos; factoring the code "
+             "into attribute-selective neurons makes cross-modal naming compositional.)")
+    return "\n".join(L)
+
+
 def run_navigation_suite(seeds=range(4), name_epochs=40, motor_episodes=1500):
     """Fetch-the-named-object with the cross-modal pathway on vs. off (lesion)."""
     from .tasks import run_navigation

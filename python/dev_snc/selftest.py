@@ -120,6 +120,16 @@ def _consolidation():
            sn > 0.6 and sn > en + 0.1)
 
 
+def _factored_visual():
+    ent = [run_naming(AgentConfig(seed=s, factored_visual=False), data_seed=s) for s in range(4)]
+    fac = [run_naming(AgentConfig(seed=s, factored_visual=True), data_seed=s) for s in range(4)]
+    eg = np.mean([r["gen_acc"] for r in ent])
+    fg = np.mean([r["gen_acc"] for r in fac])
+    _check("factored: attribute-factored code generalizes to unseen combos (>=0.9)", fg >= 0.9)
+    _check("factored: it generalizes far better than the entangled random code",
+           fg > eg + 0.3)
+
+
 def _structural_consolidation():
     rows = [run_structural_consolidation(AgentConfig(seed=s), data_seed=s) for s in range(4)]
     st = np.mean([r["struct_seen"] for r in rows])
@@ -135,8 +145,8 @@ def _structural_consolidation():
 def run_selftest() -> int:
     print("Developmental Multicenter SNC v1 -- self-test")
     for section in (_env_determinism, _graph_roundtrip, _learning_and_transfer,
-                    _structural_efficiency, _navigation, _permanence, _consolidation,
-                    _structural_consolidation):
+                    _structural_efficiency, _factored_visual, _navigation, _permanence,
+                    _consolidation, _structural_consolidation):
         print(f"\n{section.__name__[1:]}:")
         section()
     print("\nAll self-tests passed.")
