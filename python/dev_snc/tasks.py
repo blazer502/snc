@@ -315,6 +315,62 @@ def run_topdown_search(cfg: AgentConfig, n_objects: int = 3, episodes: int = 300
             "search_random": ok_r / 400}
 
 
+def run_language_search(cfg: AgentConfig, n_objects: int = 3, epochs: int = 40,
+                        trials: int = 400, data_seed: int = 0) -> dict:
+    """Close the loop: route the cue from the *language center*. The agent first
+    learns to name and recall single objects (v1); then, told a word ("find the red
+    one"), it grounds the word through the learned recall pathway (language->vision)
+    into a visual expectation, and that expectation drives attention to the matching
+    cell in a scene (agent.retrieve over the cells). No colour is handed in -- the
+    word's meaning is the *learned* grounding. Lesioning the cross-modal pathway
+    removes it (chance). This is language -> recall -> attention -> perception."""
+    from .nursery import COLORS, SHAPES, render, render_scene
+
+    nc, ns = len(COLORS), len(SHAPES)
+    groups = [list(range(nc)), list(range(nc, nc + ns))]
+    C, O = cfg.canvas_size, cfg.obj_size
+    cfg2 = AgentConfig(**{**cfg.__dict__, "perception": "pixel_factored",
+                          "pixel_size": O, "in_dim": feature_dim(), "color_dim": nc})
+    agent = DevelopmentalAgent(n_words=nc + ns, groups=groups, cfg=cfg2)
+    rng = np.random.default_rng(data_seed)
+    combos = [(c, s) for c in range(nc) for s in range(ns)]
+
+    def tgt(c, s):
+        t = np.zeros(nc + ns, dtype=np.float32)
+        t[c] = 1.0
+        t[nc + s] = 1.0
+        return t
+
+    # v1: learn to name and recall single-object crops.
+    for e in range(epochs):
+        if e > 0:
+            agent.consolidate()
+        for i in rng.permutation(len(combos)):
+            c, s = combos[i]
+            agent.teach(render(c, s, O), tgt(c, s))
+
+    cells = [(px, py) for px in range(0, C - O + 1, O) for py in range(0, C - O + 1, O)]
+    n_objects = min(n_objects, nc, len(cells))
+    ok = named = 0
+    for _ in range(trials):
+        ci = rng.choice(len(cells), n_objects, replace=False)
+        cols = rng.choice(nc, n_objects, replace=False)
+        objs = [(int(cols[j]), int(rng.integers(ns)), cells[ci[j]][0], cells[ci[j]][1])
+                for j in range(n_objects)]
+        img = render_scene(objs, C, O)
+        word = int(rng.choice(cols))
+        j = int(np.where(cols == word)[0][0])
+        tcell, tshape = int(ci[j]), int(objs[j][1])
+        crops = [img[py:py + O, px:px + O] for (px, py) in cells]
+        chosen = agent.retrieve(word, crops)          # word -> recall -> attention
+        if chosen == tcell:
+            ok += 1
+            pred = agent.name(crops[chosen])          # perception -> language (name it back)
+            named += int(pred[0] == word and pred[1] == nc + tshape)
+    return {"task": "language_search", "n_objects": n_objects, "pathway": cfg2.pathway,
+            "search_success": ok / trials, "loop_success": named / trials}
+
+
 # ---------------------------------------------------------------------------
 # Task 2: continual (class-incremental) learning / catastrophic forgetting
 # ---------------------------------------------------------------------------

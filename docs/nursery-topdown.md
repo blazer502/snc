@@ -72,9 +72,11 @@ cells). Means over 6 seeds.
   RGB (colour is given, cleanly). Multi-attribute cues ("the red *circle*") and a
   *learned* peripheral (features, not raw colour) are the harder cases.
 - The cue is provided directly; wiring it from the **language center** — so "find the
-  red one" grounds a word into the fixation query — would connect top-down attention
-  to the cross-modal grounding of [v1](nursery-v1.md), closing a satisfying loop
-  (language → attention → perception → naming).
+  red one" grounds a word into the fixation query — connects top-down attention to the
+  cross-modal grounding of [v1](nursery-v1.md). **Update:** built — see
+  [nursery-language-attention.md](nursery-language-attention.md); a word grounds
+  through the learned recall pathway to steer attention to the named object (1.00 vs
+  0.11 lesioned), closing the loop.
 - Fixation is a coarse 9-cell grid; continuous/foveated fixation is future.
 
 Code: `python/dev_snc/navigation.py` (`TopDownFixation`),

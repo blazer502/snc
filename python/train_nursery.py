@@ -14,10 +14,10 @@ from dev_snc.experiment import (format_attention, format_consolidation,
                                 format_factored, format_navigation, format_permanence,
                                 format_pixel, format_scene,
                                 format_structural_consolidation, format_tables,
-                                format_topdown, run_attention_suite,
+                                format_language, format_topdown, run_attention_suite,
                                 run_consolidation_suite, run_factored_suite,
-                                run_navigation_suite, run_permanence_suite,
-                                run_pixel_suite, run_scene_suite,
+                                run_language_suite, run_navigation_suite,
+                                run_permanence_suite, run_pixel_suite, run_scene_suite,
                                 run_structural_consolidation_suite, run_suite,
                                 run_topdown_suite)
 
@@ -83,6 +83,8 @@ def main(argv=None):
         print(format_attention(run_attention_suite(range(args.attn_seeds))))
         print()
         print(format_topdown(run_topdown_suite(range(args.attn_seeds))))
+        print()
+        print(format_language(run_language_suite(range(args.attn_seeds))))
     if args.nav_seeds > 0:
         print()
         print(format_navigation(run_navigation_suite(range(args.nav_seeds))))

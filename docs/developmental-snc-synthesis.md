@@ -14,7 +14,7 @@ tests a different lever: **developmental connectivity scaling** — intelligence
 from *specialized centers* and the *adaptive structural connectivity* among them,
 grown through embodied experience. The prototype is a six-center spiking agent in a
 digital nursery whose behavior comes from the coordination of its centers, not from
-a shared latent blob. Across ten phases the recurring finding is concrete and
+a shared latent blob. Across eleven phases the recurring finding is concrete and
 falsifiable: **adaptive, structurally-plastic inter-center connectivity — not extra
 parameters — is what carries the competence.**
 
@@ -48,6 +48,7 @@ The phases build capability incrementally, each reusing the last:
 8. **Richer scenes** ([scenes](nursery-scenes.md)) — multiple objects at varying positions; whole-scene perception collapses, showing routing (attention) is necessary.
 9. **Learned attention** ([attention](nursery-attention.md)) — a reward-modulated fixation policy learns to fixate on objects (find+name 1.00 vs k/9 random), removing the scenes-phase oracle — on an easy peripheral view a brightest-cell heuristic ties.
 10. **Top-down search** ([top-down](nursery-topdown.md)) — "find the red one": a cue-conditioned fixation policy finds the cued target (0.9+) where a cue-agnostic brightest-cell heuristic is stuck at 1/k — the genuinely hard case where learning matters.
+11. **Language→attention loop** ([language-attention](nursery-language-attention.md)) — the cue is a *word*: it grounds through v1's learned recall pathway to steer attention to the named object (1.00 vs 0.11 lesioned), closing `language → vision → attention → perception`.
 
 ## Headline findings (honest)
 
@@ -85,8 +86,13 @@ The phases build capability incrementally, each reusing the last:
    case is **top-down search** — "find the *red* one" — where a cue must be matched
    against distractors. There a cue-conditioned policy genuinely learns to find the
    cued target (0.9+) while the brightest-cell heuristic is stuck at 1/k: learning
-   matters. The cue could be supplied by the language center, closing a
-   language→attention→perception loop.
+   matters.
+7. **The loop closes: a word grounds attention (RQ2/RQ5).** Told a word — "find the
+   red one" — the agent finds the named object in a scene (1.00 vs 0.11 with the
+   cross-modal pathway lesioned), because the recall pathway *learned by naming single
+   objects* grounds the word into a visual expectation that steers attention. That is
+   `language → vision → attention → perception`, every link learned and none
+   hand-coded — the whole developmental arc coordinating in one behavior.
 
 ## Consolidated results
 
@@ -177,7 +183,7 @@ The corrected numbers are the ones reported above.
 | 2 Background | [substrate](architecture.md), [related-work](related-work.md), [plan §2–3](developmental-multicenter-snc.md) |
 | 3 Design | six centers, inter-center pathways, body API, three timescales (per-phase docs) |
 | 4 Implementation | `python/dev_snc/`, substrate `center` metadata, `train_nursery.py`, self-tests |
-| 5 Evaluation | the ten phase docs + the consolidated tables above |
+| 5 Evaluation | the eleven phase docs + the consolidated tables above |
 | 6 Discussion | "what structure helps" (RQ table) + aggregate limitations |
 | 7 Conclusion | connectivity scaling as a falsifiable, partially-supported lever |
 

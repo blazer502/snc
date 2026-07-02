@@ -180,6 +180,32 @@ def format_topdown(out) -> str:
     return "\n".join(L)
 
 
+def run_language_suite(seeds=range(6), n_objects=(2, 3, 4)):
+    """Language-cued attention: find the named object via the learned recall pathway,
+    with the cross-modal pathway on vs. lesioned."""
+    from .tasks import run_language_search
+    out = {}
+    for pw in (True, False):
+        for k in n_objects:
+            out[(pw, k)] = [run_language_search(AgentConfig(seed=s, pathway=pw),
+                                                n_objects=k, data_seed=s) for s in seeds]
+    return out
+
+
+def format_language(out) -> str:
+    L = ["Language-cued attention  (find the named object, mean over seeds)"]
+    L.append(f"  {'scene':<14} {'find (recall)':>14} {'+ name back':>13} {'lesioned (chance)':>18}")
+    for k in sorted({k for (_, k) in out}):
+        on, _ = _mean_std(out[(True, k)], "search_success")
+        loop, _ = _mean_std(out[(True, k)], "loop_success")
+        off, _ = _mean_std(out[(False, k)], "search_success")
+        L.append(f"  {str(k) + ' objects':<14} {on:>14.2f} {loop:>13.2f} {off:>18.2f}")
+    L.append("  (a word grounds via the learned recall pathway to find the named object, then "
+             "names it back -- language->vision->attention->perception->language. Lesioning the "
+             "cross-modal pathway picks a random cell (chance = 1/9).)")
+    return "\n".join(L)
+
+
 def run_navigation_suite(seeds=range(4), name_epochs=40, motor_episodes=1500):
     """Fetch-the-named-object with the cross-modal pathway on vs. off (lesion)."""
     from .tasks import run_navigation

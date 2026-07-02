@@ -13,8 +13,8 @@ from .nursery import Nursery, Obj, render, render_scene
 from .plasticity import (FactoredPixelEncoder, FactoredVisualEncoder, PixelEncoder,
                          VisualEncoder)
 from .tasks import (run_attention_search, run_consolidation, run_forgetting,
-                    run_naming, run_navigation, run_permanence, run_scene_naming,
-                    run_structural_consolidation, run_topdown_search)
+                    run_language_search, run_naming, run_navigation, run_permanence,
+                    run_scene_naming, run_structural_consolidation, run_topdown_search)
 
 __all__ = [
     "AgentConfig", "DevelopmentalAgent",
@@ -25,5 +25,5 @@ __all__ = [
     "Nursery", "Obj", "render", "render_scene",
     "run_naming", "run_forgetting", "run_navigation", "run_permanence",
     "run_consolidation", "run_structural_consolidation", "run_scene_naming",
-    "run_attention_search", "run_topdown_search",
+    "run_attention_search", "run_topdown_search", "run_language_search",
 ]
