@@ -122,6 +122,66 @@ def run_naming(cfg: AgentConfig, epochs: int = 40, data_seed: int = 0,
     }
 
 
+def run_scene_naming(cfg: AgentConfig, distractors: int = 0, epochs: int = 50,
+                     data_seed: int = 0) -> dict:
+    """Name a target object placed at a variable position in a multi-object scene.
+    With perception="scene" the agent encodes the whole canvas; with "scene_attention"
+    it focuses on (crops to) the target's location -- the body API's eyes.focus.
+    Trained on a subset of positions, tested on held-out positions, so only attention
+    (which normalizes position) can stay accurate off the trained positions."""
+    from .nursery import COLORS, SHAPES, render_scene
+
+    nc, ns = len(COLORS), len(SHAPES)
+    groups = [list(range(nc)), list(range(nc, nc + ns))]
+    agent = DevelopmentalAgent(n_words=nc + ns, groups=groups, cfg=cfg)
+    rng = np.random.default_rng(data_seed)
+    C, O = cfg.canvas_size, cfg.obj_size
+    attention = cfg.perception == "scene_attention"
+
+    positions = [(px, py) for px in range(0, C - O + 1, O) for py in range(0, C - O + 1, O)]
+    pperm = rng.permutation(len(positions))
+    n_train = max(1, int(round(0.66 * len(positions))))
+    train_pos = [positions[i] for i in pperm[:n_train]]
+    test_pos = [positions[i] for i in pperm[n_train:]]
+    combos = [(c, s) for c in range(nc) for s in range(ns)]
+
+    def observe(c, s, px, py):
+        non_target = [p for p in positions if p != (px, py)]
+        k = min(distractors, len(non_target))
+        idx = rng.choice(len(non_target), size=k, replace=False) if k > 0 else []
+        others = [(int(rng.integers(nc)), int(rng.integers(ns)), non_target[i][0], non_target[i][1])
+                  for i in idx]
+        img = render_scene([(c, s, px, py)] + others, C, O)
+        return img[py:py + O, px:px + O] if attention else img
+
+    def target(c, s):
+        t = np.zeros(nc + ns, dtype=np.float32)
+        t[c] = 1.0
+        t[nc + s] = 1.0
+        return t
+
+    order = [(c, s, px, py) for (c, s) in combos for (px, py) in train_pos]
+    for e in range(epochs):
+        if e > 0:
+            agent.consolidate()
+        for i in rng.permutation(len(order)):
+            c, s, px, py = order[i]
+            agent.teach(observe(c, s, px, py), target(c, s))
+
+    def acc(pos_list):
+        if not pos_list:
+            return float("nan")
+        ok = 0
+        for (c, s) in combos:
+            for (px, py) in pos_list:
+                pred = agent.name(observe(c, s, px, py))
+                ok += int(pred[0] == c and pred[1] == nc + s)
+        return ok / (len(combos) * len(pos_list))
+
+    return {"task": "scene_naming", "attention": attention, "distractors": distractors,
+            "seen_pos": acc(train_pos), "heldout_pos": acc(test_pos)}
+
+
 # ---------------------------------------------------------------------------
 # Task 2: continual (class-incremental) learning / catastrophic forgetting
 # ---------------------------------------------------------------------------

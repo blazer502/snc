@@ -83,7 +83,10 @@ subset of combinations, test naming on held-out combinations. Means over 12 seed
 - One object per patch, centered, fixed scale, no clutter/occlusion/position or
   lighting variation. A genuinely rich scene (multiple objects, position, occluders)
   is where the modular claims and the systems runtime would really be stressed —
-  the natural bridge to the Phase-5 systems-substrate paper.
+  the natural bridge to the Phase-5 systems-substrate paper. **Update:** multi-object
+  scenes with position and clutter are now built — see
+  [nursery-scenes.md](nursery-scenes.md); attention (`eyes.focus`) is what makes
+  modular perception scale to them.
 - The renderer is a tiny procedural drawer, not a dataset; swapping in real image
   patches is a drop-in change to `render`.
 

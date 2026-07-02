@@ -13,7 +13,7 @@ from .agent import AgentConfig, DevelopmentalAgent
 from .centers import write_graph_bin
 from .nursery import Nursery, Obj
 from .tasks import (run_consolidation, run_forgetting, run_naming, run_navigation,
-                    run_permanence, run_structural_consolidation)
+                    run_permanence, run_scene_naming, run_structural_consolidation)
 
 
 def _check(name, cond):
@@ -139,6 +139,17 @@ def _pixel_perception():
            np.mean([r["gen_acc"] for r in pf]) > np.mean([r["gen_acc"] for r in px]) + 0.4)
 
 
+def _scenes():
+    sc = [run_scene_naming(AgentConfig(seed=s, perception="scene"), distractors=2, data_seed=s)
+          for s in range(4)]
+    at = [run_scene_naming(AgentConfig(seed=s, perception="scene_attention"), distractors=2, data_seed=s)
+          for s in range(4)]
+    _check("scenes: attention names the target in cluttered scenes (>= 0.9)",
+           np.mean([r["seen_pos"] for r in at]) >= 0.9)
+    _check("scenes: attention gives position/clutter invariance that whole-scene lacks",
+           np.mean([r["heldout_pos"] for r in at]) > np.mean([r["heldout_pos"] for r in sc]) + 0.4)
+
+
 def _structural_consolidation():
     rows = [run_structural_consolidation(AgentConfig(seed=s), data_seed=s) for s in range(4)]
     st = np.mean([r["struct_seen"] for r in rows])
@@ -157,7 +168,7 @@ def _structural_consolidation():
 def run_selftest() -> int:
     print("Developmental Multicenter SNC v1 -- self-test")
     for section in (_env_determinism, _graph_roundtrip, _learning_and_transfer,
-                    _structural_efficiency, _factored_visual, _pixel_perception,
+                    _structural_efficiency, _factored_visual, _pixel_perception, _scenes,
                     _navigation, _permanence, _consolidation, _structural_consolidation):
         print(f"\n{section.__name__[1:]}:")
         section()

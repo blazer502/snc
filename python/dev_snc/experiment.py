@@ -97,6 +97,37 @@ def format_pixel(out) -> str:
     return "\n".join(L)
 
 
+def run_scene_suite(seeds=range(8), distractors=(0, 2)):
+    """Name a target in a multi-object scene: whole-scene perception vs. attention
+    (crop to the target), across positions and clutter levels."""
+    from .tasks import run_scene_naming
+    out = {}
+    for per in ("scene", "scene_attention"):
+        for d in distractors:
+            out[(per, d)] = [run_scene_naming(AgentConfig(seed=s, perception=per),
+                                              distractors=d, data_seed=s) for s in seeds]
+    return out
+
+
+def format_scene(out) -> str:
+    L = ["Richer scenes  (name a target in a multi-object scene, mean over seeds)"]
+    L.append(f"  {'condition':<32} {'seen positions':>15} {'held-out positions':>20}")
+    order = [("scene", 0, "whole-scene, 1 object"),
+             ("scene", 2, "whole-scene, +2 distractors"),
+             ("scene_attention", 0, "attention, 1 object"),
+             ("scene_attention", 2, "attention, +2 distractors")]
+    for per, d, label in order:
+        rows = out.get((per, d))
+        if not rows:
+            continue
+        sp, _ = _mean_std(rows, "seen_pos")
+        hp, _ = _mean_std(rows, "heldout_pos")
+        L.append(f"  {label:<32} {sp:>15.2f} {hp:>20.2f}")
+    L.append("  (attention -- cropping to the target, the body API's eyes.focus -- gives the "
+             "position invariance and clutter robustness that whole-scene perception lacks.)")
+    return "\n".join(L)
+
+
 def run_navigation_suite(seeds=range(4), name_epochs=40, motor_episodes=1500):
     """Fetch-the-named-object with the cross-modal pathway on vs. off (lesion)."""
     from .tasks import run_navigation

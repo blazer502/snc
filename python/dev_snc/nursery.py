@@ -90,6 +90,16 @@ class Obj:
         return render(self.color, self.shape, size)
 
 
+def render_scene(objects, canvas_size: int = 24, obj_size: int = 8) -> np.ndarray:
+    """Composite object patches onto a black canvas -- a multi-object visual scene.
+    `objects` is a list of (color, shape, px, py) with (px, py) the patch's top-left
+    corner. Later objects overwrite earlier ones where they overlap (occlusion)."""
+    img = np.zeros((canvas_size, canvas_size, 3), dtype=np.float32)
+    for color, shape, px, py in objects:
+        img[py:py + obj_size, px:px + obj_size] = render(color, shape, obj_size)
+    return img
+
+
 # --- Body API -------------------------------------------------------------
 # Each sub-API is a thin view over the Nursery. They mirror plan §7.2 so the
 # agent interacts through a body, not through privileged environment access.

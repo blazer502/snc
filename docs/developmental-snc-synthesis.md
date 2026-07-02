@@ -14,7 +14,7 @@ tests a different lever: **developmental connectivity scaling** — intelligence
 from *specialized centers* and the *adaptive structural connectivity* among them,
 grown through embodied experience. The prototype is a six-center spiking agent in a
 digital nursery whose behavior comes from the coordination of its centers, not from
-a shared latent blob. Across seven phases the recurring finding is concrete and
+a shared latent blob. Across eight phases the recurring finding is concrete and
 falsifiable: **adaptive, structurally-plastic inter-center connectivity — not extra
 parameters — is what carries the competence.**
 
@@ -45,6 +45,7 @@ The phases build capability incrementally, each reusing the last:
 5. **Structural consolidation** ([structural](nursery-structural-consolidation.md)) — fold consolidation into the slow structural clock; grow *and* prune.
 6. **Compositionality** ([factored](nursery-factored.md)) — attribute-factored visual code; unseen-combo generalization.
 7. **Richer perception** ([pixels](nursery-pixels.md)) — objects rendered as pixels; grounding survives, and feature-map factoring recovers compositional generalization from raw pixels.
+8. **Richer scenes** ([scenes](nursery-scenes.md)) — multiple objects at varying positions; whole-scene perception collapses, attention (`eyes.focus`) makes it position-invariant and clutter-robust.
 
 ## Headline findings (honest)
 
@@ -72,6 +73,12 @@ The phases build capability incrementally, each reusing the last:
    Replaying noisy episodic traces into semantic memory denoises (0.66→0.97 on seen
    types) and, uniquely, abstracts to unseen combinations (0.79 vs 0.54 for any
    episodic scheme) — and that rule compresses into ~16 sparse synapses.
+6. **Scene perception needs a routing step (RQ1/RQ2).** In multi-object scenes,
+   whole-scene naming collapses on unseen positions (0.08) and clutter (0.20) — the
+   whole-scene code cannot isolate a target. Providing the target's location (an
+   oracle `eyes.focus` crop) reduces the scene to the already-solved single-patch task
+   (1.00). So routing/attention is *necessary* for scenes; *learning where to look* is
+   the honest open problem.
 
 ## Consolidated results
 
@@ -162,7 +169,7 @@ The corrected numbers are the ones reported above.
 | 2 Background | [substrate](architecture.md), [related-work](related-work.md), [plan §2–3](developmental-multicenter-snc.md) |
 | 3 Design | six centers, inter-center pathways, body API, three timescales (per-phase docs) |
 | 4 Implementation | `python/dev_snc/`, substrate `center` metadata, `train_nursery.py`, self-tests |
-| 5 Evaluation | the seven phase docs + the consolidated tables above |
+| 5 Evaluation | the eight phase docs + the consolidated tables above |
 | 6 Discussion | "what structure helps" (RQ table) + aggregate limitations |
 | 7 Conclusion | connectivity scaling as a falsifiable, partially-supported lever |
 

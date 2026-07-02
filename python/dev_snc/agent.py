@@ -48,8 +48,10 @@ class AgentConfig:
     in_dim: int = 7                 # feature dim (color + shape one-hots)
     factored_visual: bool = False   # attribute-factored code vs entangled random
     color_dim: int = 4              # split point of the feature vector (colours)
-    perception: str = "onehot"      # onehot | pixel | pixel_factored
+    perception: str = "onehot"      # onehot | pixel | pixel_factored | scene | scene_attention
     pixel_size: int = 8             # rendered patch is pixel_size x pixel_size x 3
+    canvas_size: int = 24           # scene canvas is canvas_size x canvas_size x 3
+    obj_size: int = 8               # object patch size within a scene
     vl_budget: int = 200            # V->L synapses (sparse pathways)
     lv_budget: int = 200            # L->V synapses
     lr: float = 0.3                 # delta-rule learning rate (naming)
@@ -76,6 +78,10 @@ class DevelopmentalAgent:
             self.vis = PixelEncoder(cfg.pixel_size, cfg.v_size, cfg.v_active, seed=cfg.seed)
         elif cfg.perception == "pixel_factored":
             self.vis = FactoredPixelEncoder(cfg.pixel_size, cfg.v_size, cfg.v_active, seed=cfg.seed)
+        elif cfg.perception == "scene":                 # whole-canvas perception
+            self.vis = PixelEncoder(cfg.canvas_size, cfg.v_size, cfg.v_active, seed=cfg.seed)
+        elif cfg.perception == "scene_attention":       # attention: encode the cropped target
+            self.vis = PixelEncoder(cfg.obj_size, cfg.v_size, cfg.v_active, seed=cfg.seed)
         elif cfg.factored_visual:
             self.vis = FactoredVisualEncoder(cfg.color_dim, cfg.in_dim - cfg.color_dim,
                                              cfg.v_size, cfg.v_active, seed=cfg.seed)
