@@ -7,11 +7,13 @@ objects and a thin *body API* -- eyes / feet / hands / speech / memory -- that a
 developmental agent perceives and acts through. The purpose is not a game engine
 but *enough embodiment for sensorimotor and cross-modal learning*.
 
-Perception is object-centric for v1 (plan §12.4 "minimum useful"): the visual
-signal of an object is a one-hot(color) + one-hot(shape) feature vector, not raw
-pixels. That keeps the environment deterministic and the learning signal clean
-while still forcing a *learned* mapping from a distributed visual code (produced
-by the visual center) to language, which is where the cross-modal claim lives.
+Perception defaults to object-centric features (plan §12.4 "minimum useful"): the
+visual signal of an object is a one-hot(color) + one-hot(shape) feature vector,
+which keeps the environment deterministic while still forcing a *learned* mapping
+from a distributed visual code to language -- where the cross-modal claim lives. A
+pixel renderer (`render` / `Obj.render`) is also provided for the harder `pixel`
+and `pixel_factored` perception modes (see docs/nursery-pixels.md), where colour
+and shape are entangled in raw RGB patches.
 """
 from dataclasses import dataclass
 from typing import Optional
@@ -20,6 +22,29 @@ import numpy as np
 
 COLORS = ("red", "green", "blue", "yellow")
 SHAPES = ("circle", "square", "triangle")
+
+# RGB for each colour index (aligned with COLORS) -- used by the pixel renderer.
+COLOR_RGB = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 1.0, 0.0))
+
+
+def render(color: int, shape: int, size: int = 8) -> np.ndarray:
+    """Render an object as a size x size x 3 RGB patch: its shape drawn in its
+    colour on a black background. A pixel-level observation for the visual center
+    (plan §12.4), where colour and shape are entangled in the raw pixels."""
+    c = (size - 1) / 2.0
+    patch = np.zeros((size, size, 3), dtype=np.float32)
+    rgb = COLOR_RGB[color]
+    for y in range(size):
+        for x in range(size):
+            if shape == 0:      # circle
+                lit = (x - c) ** 2 + (y - c) ** 2 <= (size * 0.4) ** 2
+            elif shape == 1:    # square
+                lit = abs(x - c) <= size * 0.3 and abs(y - c) <= size * 0.3
+            else:               # triangle (apex up)
+                lit = y >= size * 0.2 and abs(x - c) <= (y - size * 0.2) * 0.5
+            if lit:
+                patch[y, x] = rgb
+    return patch
 
 # Compass directions: (dx, dy) with +y pointing "south" (row index grows down).
 DIRS = {"N": (0, -1), "E": (1, 0), "S": (0, 1), "W": (-1, 0)}
@@ -59,6 +84,10 @@ class Obj:
     @property
     def name(self) -> str:
         return f"{self.color_name}_{self.shape_name}"
+
+    def render(self, size: int = 8) -> np.ndarray:
+        """Pixel-patch view of this object (size x size x 3 RGB)."""
+        return render(self.color, self.shape, size)
 
 
 # --- Body API -------------------------------------------------------------

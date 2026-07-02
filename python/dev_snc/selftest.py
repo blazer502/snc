@@ -130,6 +130,15 @@ def _factored_visual():
            fg > eg + 0.3)
 
 
+def _pixel_perception():
+    px = [run_naming(AgentConfig(seed=s, perception="pixel"), data_seed=s) for s in range(4)]
+    pf = [run_naming(AgentConfig(seed=s, perception="pixel_factored"), data_seed=s) for s in range(4)]
+    _check("pixels: cross-modal grounding survives raw pixel input (naming >= 0.95)",
+           np.mean([r["train_acc"] for r in px]) >= 0.95)
+    _check("pixels: feature-map factoring recovers compositional generalization on pixels",
+           np.mean([r["gen_acc"] for r in pf]) > np.mean([r["gen_acc"] for r in px]) + 0.4)
+
+
 def _structural_consolidation():
     rows = [run_structural_consolidation(AgentConfig(seed=s), data_seed=s) for s in range(4)]
     st = np.mean([r["struct_seen"] for r in rows])
@@ -148,8 +157,8 @@ def _structural_consolidation():
 def run_selftest() -> int:
     print("Developmental Multicenter SNC v1 -- self-test")
     for section in (_env_determinism, _graph_roundtrip, _learning_and_transfer,
-                    _structural_efficiency, _factored_visual, _navigation, _permanence,
-                    _consolidation, _structural_consolidation):
+                    _structural_efficiency, _factored_visual, _pixel_perception,
+                    _navigation, _permanence, _consolidation, _structural_consolidation):
         print(f"\n{section.__name__[1:]}:")
         section()
     print("\nAll self-tests passed.")

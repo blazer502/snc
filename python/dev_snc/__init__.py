@@ -9,8 +9,9 @@ from .agent import AgentConfig, DevelopmentalAgent
 from .centers import Center, MulticenterGraph, Pathway
 from .memory import EpisodicMemory, SemanticMemory
 from .navigation import MotorCenter, NavAgent, SpatialCenter
-from .nursery import Nursery, Obj
-from .plasticity import FactoredVisualEncoder, VisualEncoder
+from .nursery import Nursery, Obj, render
+from .plasticity import (FactoredPixelEncoder, FactoredVisualEncoder, PixelEncoder,
+                         VisualEncoder)
 from .tasks import (run_consolidation, run_forgetting, run_naming, run_navigation,
                     run_permanence, run_structural_consolidation)
 
@@ -18,8 +19,8 @@ __all__ = [
     "AgentConfig", "DevelopmentalAgent",
     "Center", "MulticenterGraph", "Pathway",
     "NavAgent", "SpatialCenter", "MotorCenter", "EpisodicMemory", "SemanticMemory",
-    "VisualEncoder", "FactoredVisualEncoder",
-    "Nursery", "Obj",
+    "VisualEncoder", "FactoredVisualEncoder", "PixelEncoder", "FactoredPixelEncoder",
+    "Nursery", "Obj", "render",
     "run_naming", "run_forgetting", "run_navigation", "run_permanence",
     "run_consolidation", "run_structural_consolidation",
 ]

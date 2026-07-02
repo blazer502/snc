@@ -49,6 +49,15 @@ def _split_covering(objs, holdout_frac, rng):
     raise RuntimeError("could not build a covering split")
 
 
+def _observe(o, cfg: AgentConfig):
+    """The visual observation of an object under the agent's perception mode:
+    a one-hot feature vector, or a rendered RGB pixel patch."""
+    if cfg.perception in ("pixel", "pixel_factored"):
+        from .nursery import render
+        return render(o.color, o.shape, cfg.pixel_size)
+    return o.features()
+
+
 # ---------------------------------------------------------------------------
 # Task 1: compositional naming + generalization + reverse retrieval
 # ---------------------------------------------------------------------------
@@ -78,14 +87,14 @@ def run_naming(cfg: AgentConfig, epochs: int = 40, data_seed: int = 0,
                 pruned += r.pruned
         for i in rng.permutation(len(train)):
             o = train[i]
-            agent.teach(o.features(), target(o))
+            agent.teach(_observe(o, cfg), target(o))
 
     def naming_acc(objs):
         if not objs:
             return float("nan")
         ok = 0
         for o in objs:
-            pred = agent.name(o.features())               # [color_word, shape_word]
+            pred = agent.name(_observe(o, cfg))           # [color_word, shape_word]
             ok += int(pred[0] == o.color and pred[1] == nc + o.shape)
         return ok / len(objs)
 
@@ -95,11 +104,11 @@ def run_naming(cfg: AgentConfig, epochs: int = 40, data_seed: int = 0,
         ok = tot = 0
         for c in range(nc):                               # color words
             cands = [next(o for o in allobjs if o.color == cc) for cc in range(nc)]
-            ok += int(agent.retrieve(c, [o.features() for o in cands]) == c)
+            ok += int(agent.retrieve(c, [_observe(o, cfg) for o in cands]) == c)
             tot += 1
         for s in range(ns):                               # shape words
             cands = [next(o for o in allobjs if o.shape == ss) for ss in range(ns)]
-            ok += int(agent.retrieve(nc + s, [o.features() for o in cands]) == s)
+            ok += int(agent.retrieve(nc + s, [_observe(o, cfg) for o in cands]) == s)
             tot += 1
         return ok / tot
 

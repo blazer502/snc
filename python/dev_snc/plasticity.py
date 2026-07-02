@@ -102,6 +102,50 @@ class FactoredVisualEncoder:
         return np.concatenate([xc, xs])
 
 
+class PixelEncoder:
+    """Entangled visual code over raw pixels: a fixed random projection of the
+    flattened RGB patch + k-winners-take-all. Colour and shape are mixed in the
+    pixels, so the resulting code is conjunction-specific (the honest hard case)."""
+
+    def __init__(self, psize: int, size: int, active: int, seed: int = 0):
+        self.psize, self.size, self.active = psize, size, active
+        rng = np.random.default_rng(seed)
+        self.P = rng.standard_normal((size, psize * psize * 3)).astype(np.float32)
+        self.P /= np.linalg.norm(self.P, axis=0, keepdims=True) + 1e-8
+
+    def encode(self, patch: np.ndarray) -> np.ndarray:
+        return kwta(self.P @ np.asarray(patch, dtype=np.float32).ravel(), self.active)
+
+
+class FactoredPixelEncoder:
+    """Feature-map factoring over pixels: a colour sub-population driven by chromatic
+    pooling (mean RGB over lit pixels) and a shape sub-population driven by the
+    achromatic silhouette (which pixels are lit). Colour neurons are shape-invariant
+    and shape neurons colour-invariant, so cross-modal naming generalizes
+    compositionally even from raw pixels -- the FactoredVisualEncoder principle
+    carried to real input via simple attribute-selective pooling."""
+
+    def __init__(self, psize: int, size: int, active: int, seed: int = 0):
+        self.psize, self.size = psize, size
+        self.size_c = size // 2
+        self.size_s = size - self.size_c
+        self.active_c = active // 2
+        self.active_s = active - self.active_c
+        rng = np.random.default_rng(seed)
+        self.Pc = rng.standard_normal((self.size_c, 3)).astype(np.float32)
+        self.Pc /= np.linalg.norm(self.Pc, axis=0, keepdims=True) + 1e-8
+        self.Ps = rng.standard_normal((self.size_s, psize * psize)).astype(np.float32)
+        self.Ps /= np.linalg.norm(self.Ps, axis=0, keepdims=True) + 1e-8
+
+    def encode(self, patch: np.ndarray) -> np.ndarray:
+        p = np.asarray(patch, dtype=np.float32)
+        lit = p.sum(axis=2) > 0
+        colour = p[lit].mean(axis=0) if lit.any() else np.zeros(3, dtype=np.float32)
+        xc = kwta(self.Pc @ colour, self.active_c)
+        xs = kwta(self.Ps @ lit.astype(np.float32).ravel(), self.active_s)
+        return np.concatenate([xc, xs])
+
+
 @dataclass
 class StructReport:
     """One structural-plasticity step's outcome (mirrors snc::StructReport)."""

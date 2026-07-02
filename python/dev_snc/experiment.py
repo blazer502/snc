@@ -70,6 +70,33 @@ def format_factored(out) -> str:
     return "\n".join(L)
 
 
+def run_pixel_suite(seeds=range(12), epochs=40):
+    """Compositional naming from one-hot features vs. rendered pixel patches
+    (entangled random projection vs. feature-map factoring)."""
+    from .tasks import run_naming
+    out = {}
+    for per in ("onehot", "pixel", "pixel_factored"):
+        out[per] = [run_naming(AgentConfig(seed=s, perception=per), epochs=epochs, data_seed=s)
+                    for s in seeds]
+    return out
+
+
+def format_pixel(out) -> str:
+    L = ["Pixel perception  (compositional naming from rendered patches, mean over seeds)"]
+    L.append(f"  {'perception':<28} {'naming':>8} {'generalization':>15} {'recall':>8}")
+    labels = [("onehot", "one-hot features"), ("pixel", "pixels (entangled)"),
+              ("pixel_factored", "pixels (feature maps)")]
+    for key, label in labels:
+        rows = out[key]
+        tr, _ = _mean_std(rows, "train_acc")
+        gn, _ = _mean_std(rows, "gen_acc")
+        rc, _ = _mean_std(rows, "retrieval_acc")
+        L.append(f"  {label:<28} {tr:>8.2f} {gn:>15.2f} {rc:>8.2f}")
+    L.append("  (grounding survives raw pixels; only feature-map factoring -- chromatic "
+             "pooling + achromatic silhouette -- makes generalization compositional.)")
+    return "\n".join(L)
+
+
 def run_navigation_suite(seeds=range(4), name_epochs=40, motor_episodes=1500):
     """Fetch-the-named-object with the cross-modal pathway on vs. off (lesion)."""
     from .tasks import run_navigation

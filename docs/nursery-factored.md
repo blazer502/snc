@@ -75,7 +75,9 @@ test naming on held-out combinations. Means over 12 seeds.
   neurons from raw input — is the honest next step (plan §5.2 visual-center learning
   rules).
 - Two attributes (colour, shape) with clean one-hot fields; entangled real inputs
-  (pixels, overlapping attributes) are the harder case.
+  (pixels, overlapping attributes) are the harder case. **Update:** tested on
+  rendered pixels — see [nursery-pixels.md](nursery-pixels.md); the factoring
+  principle carries over via chromatic + silhouette pooling (0.96 vs 0.06 entangled).
 - `factored_visual` is now wired through the property tasks too, but it does *not*
   improve the single-attribute consolidation abstraction (tested: 0.75 vs 0.79) —
   factoring pays off for multi-attribute *composition*, not single-attribute

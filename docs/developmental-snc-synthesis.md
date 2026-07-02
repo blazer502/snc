@@ -14,7 +14,7 @@ tests a different lever: **developmental connectivity scaling** — intelligence
 from *specialized centers* and the *adaptive structural connectivity* among them,
 grown through embodied experience. The prototype is a six-center spiking agent in a
 digital nursery whose behavior comes from the coordination of its centers, not from
-a shared latent blob. Across six phases the recurring finding is concrete and
+a shared latent blob. Across seven phases the recurring finding is concrete and
 falsifiable: **adaptive, structurally-plastic inter-center connectivity — not extra
 parameters — is what carries the competence.**
 
@@ -44,6 +44,7 @@ The phases build capability incrementally, each reusing the last:
 4. **Consolidation** ([sleep](nursery-consolidation.md)) — semantic memory built by sleep replay; denoising + abstraction.
 5. **Structural consolidation** ([structural](nursery-structural-consolidation.md)) — fold consolidation into the slow structural clock; grow *and* prune.
 6. **Compositionality** ([factored](nursery-factored.md)) — attribute-factored visual code; unseen-combo generalization.
+7. **Richer perception** ([pixels](nursery-pixels.md)) — objects rendered as pixels; grounding survives, and feature-map factoring recovers compositional generalization from raw pixels.
 
 ## Headline findings (honest)
 
@@ -60,7 +61,10 @@ The phases build capability incrementally, each reusing the last:
 3. **Compositional generalization is representational (RQ5).** The recurring weak
    generalization to unseen colour×shape combinations (naming 0.42) is fixed by
    *how the visual center is organized*: attribute-factored feature maps take it to
-   **1.00**, with the learning rule and pathway unchanged.
+   **1.00**, with the learning rule and pathway unchanged. The same holds on raw
+   **pixels** — an entangled pixel code generalizes at chance (0.06), while chromatic
+   + silhouette feature maps recover it (0.96), so the lever is general, not a
+   one-hot artifact.
 4. **Cross-modal grounding drives embodied behavior (RQ3/RQ5).** With identical motor
    skill in both conditions, recall lets the agent fetch the correctly-named object
    0.91 of the time vs 0.27 lesioned — cross-modal knowledge steering action.
@@ -158,7 +162,7 @@ The corrected numbers are the ones reported above.
 | 2 Background | [substrate](architecture.md), [related-work](related-work.md), [plan §2–3](developmental-multicenter-snc.md) |
 | 3 Design | six centers, inter-center pathways, body API, three timescales (per-phase docs) |
 | 4 Implementation | `python/dev_snc/`, substrate `center` metadata, `train_nursery.py`, self-tests |
-| 5 Evaluation | the six phase docs + the consolidated tables above |
+| 5 Evaluation | the seven phase docs + the consolidated tables above |
 | 6 Discussion | "what structure helps" (RQ table) + aggregate limitations |
 | 7 Conclusion | connectivity scaling as a falsifiable, partially-supported lever |
 
