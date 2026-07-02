@@ -157,14 +157,16 @@ def format_structural_consolidation(rows) -> str:
     dsy = int(_mean_std(rows, "dense_syn")[0])
     ssy = int(_mean_std(rows, "struct_syn")[0])
     rows_spec = [("dense readout (effective wires)", "dense_seen", "dense_novel", dsy),
-                 ("structural (evidence-pruned)", "struct_seen", "struct_novel", ssy),
+                 ("structural, pruned (hindsight)", "struct_seen", "struct_novel", ssy),
+                 ("structural, grown (synaptogenesis)", "grow_seen", "grow_novel", ssy),
                  ("random-sparse (same budget)", "rand_seen", "rand_novel", ssy)]
     for label, ks, kn, syn in rows_spec:
         s, _ = _mean_std(rows, ks)
         n, _ = _mean_std(rows, kn)
         L.append(f"  {label:<34} {s:>12.2f} {n:>14.2f} {syn:>9}")
-    L.append("  (developmental pruning keeps the most-evidenced synapses: it beats random "
-             "sparsity of the same budget and approximates the dense readout at a small cost.)")
+    L.append("  (structure reaches this sparse memory either by pruning a dense readout or by "
+             "growing from empty online; both beat random sparsity. Growing commits synapses "
+             "before all evidence is in, costing a little on unseen combos.)")
     return "\n".join(L)
 
 

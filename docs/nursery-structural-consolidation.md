@@ -19,13 +19,16 @@ visual code (`SemanticMemory.consolidate`), then a single structural step
 accumulated evidence and drops the rest. Evidence magnitude is the keep/grow signal
 — the sleep-time analogue of the substrate's co-activation-driven synaptogenesis.
 
-Three readouts of the *same* consolidated evidence are compared:
+Readouts of the *same* consolidated evidence are compared:
 
 - **dense** — one synapse per visual neuron. The physical readout allocates 256,
   but because the 12-active code spans only 12 object types, only ~58 neurons ever
   carry nonzero weight; those ~58 are its *effective* wiring (the zero-weight rest
   contribute nothing), so we compare against that count.
-- **structural** — pruned to the 16 most-evidenced synapses;
+- **structural, pruned** — pruned to the 16 most-evidenced synapses with full
+  hindsight (`prune`);
+- **structural, grown** — the same 16-synapse budget *grown from empty* online, as
+  evidence arrives (`consolidate_grow`) — the plan's "grow new pathways" (§6.2);
 - **random-sparse** — 16 synapses kept at random (same evidence weights), averaged
   over several masks.
 
@@ -43,18 +46,25 @@ Means over 24 seeds.
 | condition | seen types | unseen combos | synapses |
 |---|--:|--:|--:|
 | dense readout (effective wires) | 0.94 | 0.81 | ~58 |
-| **structural (evidence-pruned)** | **0.91** | **0.76** | **16** |
+| **structural, pruned (hindsight)** | **0.91** | **0.76** | **16** |
+| structural, grown (synaptogenesis) | 0.91 | 0.69 | 16 |
 | random-sparse (same budget) | 0.75 | 0.64 | 16 |
 
 ### What the numbers say
 
 - **Structure beats random sparsity at the same budget — the robust result.** At 16
-  synapses, evidence-based pruning keeps the discriminative wires and holds 0.91 seen
-  / 0.76 unseen, while the *same 16* chosen at random miss them and collapse to
-  0.75 / 0.64. Keeping the most-evidenced synapses is what makes compression work.
-  This is the plan's RQ4 (structural plasticity as a first-class mechanism) and the
-  same result the v1 continual-learning study found — evidence/co-activation-guided
+  synapses, evidence-guided structure (pruned *or* grown) keeps the discriminative
+  wires and holds ~0.91 seen, while the *same 16* chosen at random miss them and
+  collapse to 0.75. Keeping the most-evidenced synapses is what makes compression
+  work. This is the plan's RQ4 (structural plasticity as a first-class mechanism) and
+  the same result the v1 continual-learning study found — evidence/co-activation-guided
   sparse structure beats fixed random sparsity of equal budget.
+- **Structure can be grown, not only pruned (§6.2).** Building the pathway up from
+  empty online — committing synapses as evidence arrives — reaches the same seen
+  accuracy (0.91) as pruning a dense readout with hindsight, and still beats random.
+  It costs a little on unseen combos (0.69 vs 0.76): growing commits before all the
+  evidence is in, whereas pruning decides last. Both directions of the developmental
+  structural clock reach a good sparse memory.
 - **Consolidation into structure ≈ the dense readout at ~3.6× fewer wires.** The
   dense readout only ever uses ~58 wires (the rest are zero-weight); pruning to 16
   keeps most of its accuracy — a small, consistent drop of ~0.04 (seen 0.94→0.91,

@@ -84,6 +84,27 @@ class SemanticMemory:
             keep[np.argsort(np.abs(self.W))[self.W.size - budget:]] = True
         self.mask = keep
 
+    def consolidate_grow(self, traces, budget: int, rounds: int = 8) -> None:
+        """Online synaptogenesis (plan §6.2 "grow new pathways"): replay evidence in
+        chunks and *grow* synapses toward the currently-most-evidenced neurons as
+        evidence arrives -- committing before all data is seen. The developmental
+        counterpart to prune(), which decides with full hindsight."""
+        self.W = np.zeros(self.W.size, dtype=np.float32)
+        keep = np.zeros(self.W.size, dtype=bool)
+        budget = min(budget, self.W.size)
+        if budget > 0 and traces:
+            per = -(-budget // rounds)                 # ceil
+            chunk = -(-len(traces) // rounds)
+            for r in range(rounds):
+                for code, label in traces[r * chunk:(r + 1) * chunk]:
+                    self.W += label * code
+                room = budget - int(keep.sum())
+                if room > 0:
+                    cand = np.abs(self.W).copy()
+                    cand[keep] = -np.inf
+                    keep[np.argsort(cand)[-min(per, room):]] = True
+        self.mask = keep
+
     def predict(self, code: np.ndarray) -> int:
         """Predict the binary property for a visual code (0/1)."""
         w = self.W if self.mask is None else self.W * self.mask

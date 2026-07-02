@@ -140,6 +140,9 @@ def _structural_consolidation():
            st > de - 0.1 and syn < dsyn)
     _check("structural: evidence-pruning beats random sparsity of the same budget",
            st > ra + 0.1)
+    gr = np.mean([r["grow_seen"] for r in rows])
+    _check("structural: structure grown from empty (synaptogenesis) also beats random sparsity",
+           gr > ra + 0.1)
 
 
 def run_selftest() -> int:

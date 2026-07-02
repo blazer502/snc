@@ -506,7 +506,14 @@ def run_structural_consolidation(cfg: AgentConfig, budget: int = 16, noise: floa
         rand_seen_l.append(acc(lambda t: int(((sem.W * rmask) @ code(t)) >= 0), train))
         rand_novel_l.append(acc(lambda t: int(((sem.W * rmask) @ code(t)) >= 0), heldout))
 
-    # structural consolidation: prune to the most-evidenced synapses.
+    # grown: online synaptogenesis -- build the sparse pathway up from empty as
+    # evidence arrives, before pruning the dense version below.
+    grown = SemanticMemory(cfg.v_size)
+    grown.consolidate_grow(traces, budget)
+    grow_seen = acc(lambda t: grown.predict(code(t)), train)
+    grow_novel = acc(lambda t: grown.predict(code(t)), heldout)
+
+    # structural consolidation: prune to the most-evidenced synapses (hindsight).
     sem.prune(budget)
     struct_seen = acc(lambda t: sem.predict(code(t)), train)
     struct_novel = acc(lambda t: sem.predict(code(t)), heldout)
@@ -515,5 +522,6 @@ def run_structural_consolidation(cfg: AgentConfig, budget: int = 16, noise: floa
         "task": "structural_consolidation", "budget": budget,
         "dense_seen": dense_seen, "dense_novel": dense_novel, "dense_syn": dense_syn,
         "struct_seen": struct_seen, "struct_novel": struct_novel, "struct_syn": sem.num_synapses(),
+        "grow_seen": grow_seen, "grow_novel": grow_novel,
         "rand_seen": float(np.mean(rand_seen_l)), "rand_novel": float(np.mean(rand_novel_l)),
     }
