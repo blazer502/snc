@@ -155,6 +155,31 @@ def format_attention(out) -> str:
     return "\n".join(L)
 
 
+def run_topdown_suite(seeds=range(6), n_objects=(2, 3, 4)):
+    """Top-down visual search: find the cued-colour target among distractors."""
+    from .tasks import run_topdown_search
+    out = {}
+    for k in n_objects:
+        out[k] = [run_topdown_search(AgentConfig(seed=s), n_objects=k, data_seed=s)
+                  for s in seeds]
+    return out
+
+
+def format_topdown(out) -> str:
+    L = ["Top-down search  (find the cued-colour target among distractors, mean over seeds)"]
+    L.append(f"  {'scene':<14} {'learned (top-down)':>18} {'brightest-cell':>15} "
+             f"{'random':>9} {'chance 1/k':>11}")
+    for k in sorted(out):
+        rows = out[k]
+        sl, _ = _mean_std(rows, "search_learned")
+        sb, _ = _mean_std(rows, "search_brightest")
+        sr, _ = _mean_std(rows, "search_random")
+        L.append(f"  {str(k) + ' objects':<14} {sl:>18.2f} {sb:>15.2f} {sr:>9.2f} {1.0 / k:>11.2f}")
+    L.append("  (the cue must be used: a cue-agnostic brightest-cell heuristic is stuck at 1/k. "
+             "Unlike the bottom-up phase, learning genuinely matters here.)")
+    return "\n".join(L)
+
+
 def run_navigation_suite(seeds=range(4), name_epochs=40, motor_episodes=1500):
     """Fetch-the-named-object with the cross-modal pathway on vs. off (lesion)."""
     from .tasks import run_navigation

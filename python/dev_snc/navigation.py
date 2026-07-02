@@ -73,6 +73,41 @@ class MotorCenter:
         self.baseline += self.baseline_lr * (reward - self.baseline)
 
 
+class TopDownFixation:
+    """A cue-conditioned fixation policy for top-down visual search.
+
+    It learns a map Q from a cue (e.g. a target colour) to a query vector; the
+    fixation logits are that query matched against each cell's feature
+    (`cell_feat @ (Q @ cue)`). Trained by the reward-modulated three-factor rule
+    (REINFORCE-with-baseline over Q), so it discovers to route attention to the cell
+    whose feature matches the cue -- something a cue-agnostic / brightest-cell policy
+    cannot do (all objects look equally salient). The plan's top-down `eyes.focus`."""
+
+    def __init__(self, n_cells: int, feat_dim: int, cue_dim: int, lr: float = 0.3,
+                 baseline_lr: float = 0.02, seed: int = 0):
+        self.n = n_cells
+        self.Q = np.zeros((feat_dim, cue_dim), dtype=np.float32)
+        self.lr, self.baseline_lr, self.baseline = lr, baseline_lr, 0.0
+        self.rng = np.random.default_rng(seed)
+
+    def _logits(self, cell_feat, cue):
+        return cell_feat @ (self.Q @ cue)          # (n_cells,)
+
+    def act(self, cell_feat, cue):
+        pi = softmax(self._logits(cell_feat, cue))
+        return int(self.rng.choice(self.n, p=pi)), pi
+
+    def greedy(self, cell_feat, cue) -> int:
+        return int(np.argmax(self._logits(cell_feat, cue)))
+
+    def learn(self, cell_feat, cue, action: int, pi, reward: float) -> None:
+        elig = -pi.copy()
+        elig[action] += 1.0                        # (action indicator - policy)
+        # d logit[i]/dQ[d,j] = cue[j] * cell_feat[i,d]  ->  gradient sum over cells:
+        self.Q += self.lr * (reward - self.baseline) * np.outer(cell_feat.T @ elig, cue)
+        self.baseline += self.baseline_lr * (reward - self.baseline)
+
+
 class NavAgent:
     """Language recall (v1) + spatial + motor centers for fetching named objects."""
 

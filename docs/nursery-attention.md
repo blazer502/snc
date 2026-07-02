@@ -48,7 +48,7 @@ Fixation success = land on an object. Means over 6 seeds.
 |---|--:|--:|--:|--:|
 | 1 object | 1.00 | 1.00 | 0.11 | 1.00 |
 | 2 objects | 1.00 | 1.00 | 0.22 | 1.00 |
-| 3 objects | 1.00 | 1.00 | 0.32 | 1.00 |
+| 3 objects | 1.00 | 1.00 | 0.34 | 1.00 |
 
 ### What the numbers say
 
@@ -79,7 +79,10 @@ Fixation success = land on an object. Means over 6 seeds.
 
 - This is **bottom-up** attention — "find *an* object and name it". Top-down,
   goal-driven **visual search** ("find the *red* one") needs a target cue routed into
-  the fixation policy; that is the compelling next step.
+  the fixation policy. **Update:** now built — see [nursery-topdown.md](nursery-topdown.md);
+  there a brightest-cell heuristic *fails* (stuck at 1/k) and the cue-conditioned
+  policy genuinely learns to find the cued target (0.9+), the hard case this phase's
+  easy result set up.
 - The peripheral view (per-cell intensity, bright-on-black) makes the *where* easy,
   and fixation is a coarse 9-cell grid. Continuous fixation, textured backgrounds,
   and a *learned* peripheral (rather than mean intensity) are the harder cases.

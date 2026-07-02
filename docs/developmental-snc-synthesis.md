@@ -14,7 +14,7 @@ tests a different lever: **developmental connectivity scaling** — intelligence
 from *specialized centers* and the *adaptive structural connectivity* among them,
 grown through embodied experience. The prototype is a six-center spiking agent in a
 digital nursery whose behavior comes from the coordination of its centers, not from
-a shared latent blob. Across nine phases the recurring finding is concrete and
+a shared latent blob. Across ten phases the recurring finding is concrete and
 falsifiable: **adaptive, structurally-plastic inter-center connectivity — not extra
 parameters — is what carries the competence.**
 
@@ -47,6 +47,7 @@ The phases build capability incrementally, each reusing the last:
 7. **Richer perception** ([pixels](nursery-pixels.md)) — objects rendered as pixels; grounding survives, and feature-map factoring recovers compositional generalization from raw pixels.
 8. **Richer scenes** ([scenes](nursery-scenes.md)) — multiple objects at varying positions; whole-scene perception collapses, showing routing (attention) is necessary.
 9. **Learned attention** ([attention](nursery-attention.md)) — a reward-modulated fixation policy learns to fixate on objects (find+name 1.00 vs k/9 random), removing the scenes-phase oracle — on an easy peripheral view a brightest-cell heuristic ties.
+10. **Top-down search** ([top-down](nursery-topdown.md)) — "find the red one": a cue-conditioned fixation policy finds the cued target (0.9+) where a cue-agnostic brightest-cell heuristic is stuck at 1/k — the genuinely hard case where learning matters.
 
 ## Headline findings (honest)
 
@@ -79,9 +80,13 @@ The phases build capability incrementally, each reusing the last:
    clutter (0.20) — the whole-scene code cannot isolate a target, so routing is
    *necessary*. A reward-modulated fixation policy then *learns* to fixate on objects
    with no position given (find+name 1.00 vs k/9 random) — the same three-factor rule
-   as locomotion, now serving perception. Honestly, the *where* is easy here (a
-   zero-parameter brightest-cell heuristic ties the learned policy); learned peripheral
-   features and top-down goal-driven search remain open.
+   as locomotion, now serving perception. On the bottom-up view the *where* is easy (a
+   zero-parameter brightest-cell heuristic ties the learned policy); the honest hard
+   case is **top-down search** — "find the *red* one" — where a cue must be matched
+   against distractors. There a cue-conditioned policy genuinely learns to find the
+   cued target (0.9+) while the brightest-cell heuristic is stuck at 1/k: learning
+   matters. The cue could be supplied by the language center, closing a
+   language→attention→perception loop.
 
 ## Consolidated results
 
@@ -172,7 +177,7 @@ The corrected numbers are the ones reported above.
 | 2 Background | [substrate](architecture.md), [related-work](related-work.md), [plan §2–3](developmental-multicenter-snc.md) |
 | 3 Design | six centers, inter-center pathways, body API, three timescales (per-phase docs) |
 | 4 Implementation | `python/dev_snc/`, substrate `center` metadata, `train_nursery.py`, self-tests |
-| 5 Evaluation | the nine phase docs + the consolidated tables above |
+| 5 Evaluation | the ten phase docs + the consolidated tables above |
 | 6 Discussion | "what structure helps" (RQ table) + aggregate limitations |
 | 7 Conclusion | connectivity scaling as a falsifiable, partially-supported lever |
 

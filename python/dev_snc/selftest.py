@@ -14,7 +14,7 @@ from .centers import write_graph_bin
 from .nursery import Nursery, Obj
 from .tasks import (run_attention_search, run_consolidation, run_forgetting,
                     run_naming, run_navigation, run_permanence, run_scene_naming,
-                    run_structural_consolidation)
+                    run_structural_consolidation, run_topdown_search)
 
 
 def _check(name, cond):
@@ -161,6 +161,16 @@ def _learned_attention():
            np.mean([x["find_name_random"] for x in r]) + 0.4)
 
 
+def _topdown_search():
+    r = [run_topdown_search(AgentConfig(seed=s), n_objects=3, episodes=2000, data_seed=s)
+         for s in range(3)]
+    _check("top-down: cue-conditioned search finds the cued target (>= 0.8)",
+           np.mean([x["search_learned"] for x in r]) >= 0.8)
+    _check("top-down: it beats the cue-agnostic brightest-cell baseline (stuck at 1/k)",
+           np.mean([x["search_learned"] for x in r]) >
+           np.mean([x["search_brightest"] for x in r]) + 0.3)
+
+
 def _structural_consolidation():
     rows = [run_structural_consolidation(AgentConfig(seed=s), data_seed=s) for s in range(4)]
     st = np.mean([r["struct_seen"] for r in rows])
@@ -180,8 +190,8 @@ def run_selftest() -> int:
     print("Developmental Multicenter SNC v1 -- self-test")
     for section in (_env_determinism, _graph_roundtrip, _learning_and_transfer,
                     _structural_efficiency, _factored_visual, _pixel_perception, _scenes,
-                    _learned_attention, _navigation, _permanence, _consolidation,
-                    _structural_consolidation):
+                    _learned_attention, _topdown_search, _navigation, _permanence,
+                    _consolidation, _structural_consolidation):
         print(f"\n{section.__name__[1:]}:")
         section()
     print("\nAll self-tests passed.")

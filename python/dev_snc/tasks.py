@@ -233,26 +233,86 @@ def run_attention_search(cfg: AgentConfig, n_objects: int = 2, episodes: int = 3
             c, s = objs[a]
             agent.teach(crop(img, a), target(c, s))
 
-    def evaluate(select):
-        fix_ok = fn_ok = 0
-        for _ in range(400):
-            img, objs = scene()
-            code = peripheral(img)
-            a = select(code)
-            fix_ok += a in objs
+    # paired evaluation: all three policies scored on the *same* scenes; the random
+    # policy uses a dedicated rng so it does not perturb the scene stream.
+    erng = np.random.default_rng(data_seed + 777)
+    keys = ("learned", "heuristic", "random")
+    fix_ok = {k: 0 for k in keys}
+    fn_ok = {k: 0 for k in keys}
+    for _ in range(400):
+        img, objs = scene()
+        code = peripheral(img)
+        acts = {"learned": int(np.argmax(fix.W @ code)),
+                "heuristic": int(np.argmax(code)),
+                "random": int(erng.integers(ncell))}
+        for k, a in acts.items():
             if a in objs:
+                fix_ok[k] += 1
                 c, s = objs[a]
                 pred = agent.name(crop(img, a))
-                fn_ok += int(pred[0] == c and pred[1] == nc + s)
-        return fix_ok / 400, fn_ok / 400
-
-    fx_l, fn_l = evaluate(lambda code: int(np.argmax(fix.W @ code)))   # learned policy
-    fx_h, fn_h = evaluate(lambda code: int(np.argmax(code)))           # brightest-cell heuristic
-    fx_r, fn_r = evaluate(lambda code: int(rng.integers(ncell)))       # random
+                fn_ok[k] += int(pred[0] == c and pred[1] == nc + s)
     return {"task": "attention_search", "n_objects": n_objects,
-            "fixation_learned": fx_l, "find_name_learned": fn_l,
-            "fixation_heuristic": fx_h, "find_name_heuristic": fn_h,
-            "fixation_random": fx_r, "find_name_random": fn_r}
+            "fixation_learned": fix_ok["learned"] / 400, "find_name_learned": fn_ok["learned"] / 400,
+            "fixation_heuristic": fix_ok["heuristic"] / 400, "find_name_heuristic": fn_ok["heuristic"] / 400,
+            "fixation_random": fix_ok["random"] / 400, "find_name_random": fn_ok["random"] / 400}
+
+
+def run_topdown_search(cfg: AgentConfig, n_objects: int = 3, episodes: int = 3000,
+                       data_seed: int = 0) -> dict:
+    """Top-down visual search: *find the object matching a cue* (a target colour)
+    among distractors. A cue-conditioned fixation policy (TopDownFixation) learns to
+    route attention to the cell whose colour matches the cue. Unlike the bottom-up
+    phase, a brightest-cell heuristic cannot solve this -- every object is equally
+    salient, so the cue must be used. Baselines: brightest-cell (cue-agnostic) and
+    random."""
+    from .navigation import TopDownFixation
+    from .nursery import COLORS, SHAPES, render_scene
+
+    nc, ns = len(COLORS), len(SHAPES)
+    C, O = cfg.canvas_size, cfg.obj_size
+    cells = [(px, py) for px in range(0, C - O + 1, O) for py in range(0, C - O + 1, O)]
+    ncell = len(cells)
+    n_objects = min(n_objects, nc, ncell)          # distinct colours, one per object
+    rng = np.random.default_rng(data_seed)
+    fix = TopDownFixation(ncell, 3, nc, seed=cfg.seed + 13)
+
+    def cell_feat(img):        # per-cell mean RGB (the colour present in each cell)
+        return np.stack([img[py:py + O, px:px + O].reshape(-1, 3).mean(0)
+                         for (px, py) in cells]).astype(np.float32)
+
+    def scene():
+        ci = rng.choice(ncell, n_objects, replace=False)
+        cols = rng.choice(nc, n_objects, replace=False)
+        objs = [(int(cols[j]), int(rng.integers(ns)), cells[ci[j]][0], cells[ci[j]][1])
+                for j in range(n_objects)]
+        img = render_scene(objs, C, O)
+        cue = int(rng.choice(cols))
+        tgt = int(ci[int(np.where(cols == cue)[0][0])])
+        return img, cue, tgt
+
+    for ep in range(episodes):
+        img, cue, tgt = scene()
+        feat = cell_feat(img)
+        coh = np.zeros(nc, dtype=np.float32)
+        coh[cue] = 1.0
+        a, pi = fix.act(feat, coh)
+        fix.learn(feat, coh, a, pi, 1.0 if a == tgt else 0.0)
+
+    # paired evaluation: all three policies scored on the *same* scenes; the random
+    # policy uses a dedicated rng so it does not perturb the scene stream.
+    erng = np.random.default_rng(data_seed + 777)
+    ok_l = ok_b = ok_r = 0
+    for _ in range(400):
+        img, cue, tgt = scene()
+        feat = cell_feat(img)
+        coh = np.zeros(nc, dtype=np.float32)
+        coh[cue] = 1.0
+        ok_l += fix.greedy(feat, coh) == tgt                # learned top-down
+        ok_b += int(np.argmax(feat.sum(1))) == tgt          # brightest-cell (cue-agnostic)
+        ok_r += int(erng.integers(ncell)) == tgt            # random
+    return {"task": "topdown_search", "n_objects": n_objects,
+            "search_learned": ok_l / 400, "search_brightest": ok_b / 400,
+            "search_random": ok_r / 400}
 
 
 # ---------------------------------------------------------------------------
