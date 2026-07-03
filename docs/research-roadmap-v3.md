@@ -119,6 +119,13 @@ spending on a probe surviving.
    on a 2–3-layer spiking net on SHD, the mirror reaches sign-agreement > 0.9 under spikes and
    beats fixed-DFA at matched compute (5 seeds). **Kill:** sign-agreement stays ~0.5 under
    spiking noise or it ties fixed-DFA → the crack doesn't survive spikes.
+   > **Outcome (executed — [substrate-mirror-port.md](substrate-mirror-port.md)): QUALIFIED
+   > PASS.** On the *CPU* e-prop trainer, shallow net: the mirror **survives spikes** and
+   > aligns `B` to the forward weights (sign-agreement 0.85, probe-noise-limited). But its
+   > accuracy edge over a *gain-matched* fixed-DFA is marginal (0.887 vs 0.874), and the
+   > **Dale-stationarity hypothesis FAILED** (Dale hurts capacity, doesn't aid alignment).
+   > The mechanism transfers; the payoff needs the deep **per-layer** mirror (medium-term),
+   > since the current readout-only mirror is valid for a single hidden layer only.
 
 ### Medium-term (months; each gated on the prior)
 

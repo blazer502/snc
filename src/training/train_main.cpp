@@ -53,6 +53,12 @@ struct Options {
   float inhib = 0.2f;
   float feedback = 1.0f;
   int reward_mode = 0;               // 1 => three-factor reward-modulated learning
+  int mirror = 0;                    // 1 => learn the DFA feedback via weight mirror (Akrout)
+  float mirror_lr = 0.01f;
+  float mirror_decay = 0.01f;
+  float mirror_sigma = 1.0f;
+  int mirror_batch = 32;
+  int dale = 0;                      // 1 => Dale-sign-constrained weights (stationary sign target)
   uint64_t seed = 1;
 };
 
@@ -117,6 +123,12 @@ Options parse(int argc, char** argv) {
     if (arg_v(i, argc, argv, "--inhib", o.inhib)) continue;
     if (arg_v(i, argc, argv, "--feedback", o.feedback)) continue;
     if (arg_v(i, argc, argv, "--reward-mode", o.reward_mode)) continue;
+    if (arg_v(i, argc, argv, "--mirror", o.mirror)) continue;
+    if (arg_v(i, argc, argv, "--mirror-lr", o.mirror_lr)) continue;
+    if (arg_v(i, argc, argv, "--mirror-decay", o.mirror_decay)) continue;
+    if (arg_v(i, argc, argv, "--mirror-sigma", o.mirror_sigma)) continue;
+    if (arg_v(i, argc, argv, "--mirror-batch", o.mirror_batch)) continue;
+    if (arg_v(i, argc, argv, "--dale", o.dale)) continue;
     if (arg_v(i, argc, argv, "--seed", o.seed)) continue;
     std::fprintf(stderr, "unknown arg: %s\n", a.c_str());
     usage();
@@ -204,6 +216,12 @@ int main(int argc, char** argv) {
   cfg.feedback_scale = o.feedback;
   cfg.train_hidden = (o.train_mode != "readout");
   cfg.reward_mode = (o.reward_mode != 0);
+  cfg.mirror = (o.mirror != 0);
+  cfg.mirror_lr = o.mirror_lr;
+  cfg.mirror_decay = o.mirror_decay;
+  cfg.mirror_sigma = o.mirror_sigma;
+  cfg.mirror_batch = o.mirror_batch;
+  cfg.dale = (o.dale != 0);
   cfg.seed = o.seed;
 
   GraphStats gs = compute_stats(g);
@@ -220,16 +238,17 @@ int main(int argc, char** argv) {
   std::ofstream csv;
   if (!o.log_csv.empty()) {
     csv.open(o.log_csv);
-    csv << "epoch,loss,train_acc,test_acc,spikes,synaptic_events,energy\n";
+    csv << "epoch,loss,train_acc,test_acc,spikes,synaptic_events,energy,sign_agree\n";
   }
   auto log_epoch = [&](int e, const EpochStats& st) {
-    std::printf("%5d %8.4f %10.3f %9.3f %12lld %13lld\n", e, st.loss,
-                st.train_acc, st.test_acc, st.spikes, st.synaptic_events);
+    std::printf("%5d %8.4f %10.3f %9.3f %12lld %13lld %8.3f\n", e, st.loss,
+                st.train_acc, st.test_acc, st.spikes, st.synaptic_events, st.sign_agree);
     if (csv)
       csv << e << ',' << st.loss << ',' << st.train_acc << ',' << st.test_acc
-          << ',' << st.spikes << ',' << st.synaptic_events << ',' << st.energy << '\n';
+          << ',' << st.spikes << ',' << st.synaptic_events << ',' << st.energy
+          << ',' << st.sign_agree << '\n';
   };
-  std::printf("\nepoch     loss  train_acc  test_acc      spikes        events\n");
+  std::printf("\nepoch     loss  train_acc  test_acc      spikes        events sign_agr\n");
 
   if (use_gpu) {
     CudaTrainSession* sess = cudatrain::create(g, cfg, o.batch);
