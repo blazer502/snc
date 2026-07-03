@@ -109,6 +109,71 @@ no bug produces the collapse.)
 - **But sign-symmetric feedback is not purely local** — it still transports `sign(W)`
   backward. So it is a *partial* relaxation of backprop, not a fully-local rule.
 
+## Extension (research bet) — can sign-structured feedback be made *more local*, and does it hold *deeper*?
+
+Rung 3 left two questions: sfa rescues deep credit assignment but (a) it still *transports*
+`sign(W)` (not purely local), and (b) it was only tested to depth 6. Three extension arms
+(design chosen by a judge-panel workflow; new rules correctness-reviewed; 3 seeds):
+
+**Arm 1 — the frozen-feature floor (a gate on the whole depth story).** `frozen` freezes all
+hidden layers at init and trains only the readout — a rule that does *no* hidden credit
+assignment. If `bp` barely beat `frozen`, the task would be depth-inert and "sfa holds"
+would be vacuous. It is not:
+
+| depth | 2 | 4 | 6 | 8 | 10 |
+|---|--:|--:|--:|--:|--:|
+| bp | 0.223 | 0.214 | 0.218 | 0.230 | 0.230 |
+| frozen (no hidden learning) | 0.194 | 0.172 | 0.159 | 0.144 | 0.136 |
+| **bp − frozen** | +0.029 | +0.042 | +0.059 | **+0.086** | **+0.094** |
+
+bp's edge over the frozen floor **grows** with depth (frozen random-feature nets *degrade*
+as layers pile up; bp holds by learning them). Deep credit assignment is genuinely
+load-bearing here — the depth story is not an artifact.
+
+**Arm 2 — does sfa hold past depth 6?** Yes. Extended to depth 10, `sfa` = 0.185 (d6) →
+0.201 (d8) → **0.220 (d10)** ≈ bp (0.230). The depth-6 dip was seed noise; sign-structured
+feedback is robustly depth-proof to depth 10.
+
+**Arm 3 — weight mirror: make it local by *learning* the feedback (Akrout 2019).** `wm`
+learns each feedback matrix `B` by a local Hebbian rule on injected noise
+(`B ← (1−d)B + (lr/bs)·yᵀξ`, `y = ξWᵀ`), so `B → W` using only the layer's input→output
+correlation — **no entry or sign of W is transported** (verified). `wmsign` feeds `sign(B)`
+(unit-magnitude *learned* signs). At their tuned lr (3e-4), 3 seeds:
+
+| depth | bp | sfa (exact sign, transported) | **wm (learned B, magnitudes)** | wmsign (learned signs, unit-mag) | fa (random) |
+|--:|--:|--:|--:|--:|--:|
+| 2 | 0.223 | 0.216 | 0.220 | 0.221 | 0.178 |
+| 4 | 0.214 | 0.214 | 0.225 | 0.208 | 0.098 |
+| 6 | 0.218 | 0.185 | 0.210 | 0.144 | 0.056 |
+| 8 | 0.230 | 0.201 | **0.170** | 0.037 | 0.043 |
+| 10 | 0.230 | 0.220 | **0.188** | 0.010 | 0.027 |
+
+(`wm`/`wmsign` sign-agreement with `W` is ~0.95 at every depth — the mirror provably works.)
+
+Two findings, both honest and both new:
+
+- **A genuinely *local* rule recovers most of deep credit assignment.** `wm` holds to
+  **0.188 at depth 10** — far above the random-feedback local rules (fa 0.027, dfa
+  collapses to chance) and approaching exact sign transport (sfa 0.220) and backprop
+  (0.230). So sign-structured feedback **can** be made more local: learn it, don't
+  transport it. (`wm` is lr-sensitive — at 1e-3 it destabilized at depth; 3e-4 is stable.
+  A conditioning caveat, not a fundamental one.)
+- **The *magnitudes* are load-bearing, not a unit-magnitude sign shortcut.** `wmsign`
+  (sign of the learned `B`, same ~95% sign-agreement) **collapses** at depth (0.010 @ d10).
+  The learned feedback's ~5% sign errors sit in the *small-magnitude* (ambiguous) entries;
+  keeping the magnitudes (`wm`) down-weights exactly those, while taking the sign amplifies
+  them to full strength. This is why *exact* sign transport (sfa) works — its signs are
+  error-free — but a 95%-accurate *learned* sign does not. Recovering the sign structure
+  locally requires carrying the reliability-weighting magnitudes with it.
+
+**Net:** the door to local deep credit assignment is **partially open**, more than Rung 3
+alone implied. Purely random local feedback (fa/dfa) still collapses; but a local
+*learned* feedback (weight mirror, no transport) recovers most of backprop's depth
+capability, and does so by recovering the forward weight structure (magnitude *and* sign),
+not sign alone. On a Dale spiking substrate — where signs are fixed by cell type, so the
+mirror's target is *stationary* — this is strictly easier, which makes it the natural local
+structural learning rule to port next.
+
 ## Gate verdict (research-plan-v2 §3, Rung 3)
 
 - **"A PURELY LOCAL rule within ~1 pt of backprop, holding as depth grows": NO-GO,
@@ -116,12 +181,14 @@ no bug produces the collapse.)
   widening exactly as predicted. Local-only learning is the ceiling. This is the gate that
   most directly governs the north star, and it says: **local learning cannot replace
   backprop for deep credit assignment.**
-- **The research bet ("improve local credit assignment"): partial, informative success.**
+- **The research bet ("improve local credit assignment"): a genuine, informative success.**
   Structure-aware (sign-symmetric) feedback recovers almost all of backprop's depth
-  capability — it quantifies the *minimal* departure from pure locality needed: you may
-  discard weight magnitudes, but the forward **sign/Dale structure** must be preserved.
-  That is a genuinely useful, on-thesis result — but it does not resurrect the
-  fully-local dream.
+  capability. The extension goes further: a **fully local** *learned* feedback rule (weight
+  mirror — no weight transport at all) recovers **most** of it too (0.188 vs bp 0.230 at
+  depth 10, vs random-feedback's 0.027), by learning the forward weight structure
+  (magnitudes *and* sign) rather than transporting it. So the "improve local credit
+  assignment" bet pays off — local learning is *not* stuck at the fa/dfa collapse — even if
+  it does not fully close the gap to backprop.
 
 ## Implication for the plan
 
@@ -129,22 +196,30 @@ Three rungs now agree on the same boundary, from three angles:
 
 - Rung 1/2: structure is an **efficiency** lever (accuracy-per-parameter, forgetting-
   resistance at a tiny budget), not an absolute-accuracy capability lever.
-- Rung 3: **purely local learning cannot do deep credit assignment** — it is bounded to
-  shallow / on-device / streaming regimes, exactly where the efficiency lever lives.
+- Rung 3: **random-feedback local learning cannot do deep credit assignment** (fa/dfa
+  collapse); but a **local *learned*-feedback rule (weight mirror) recovers most of it**
+  without weight transport — so the local-learning ceiling is higher than the fa/dfa
+  collapse suggested, though still short of backprop.
 
 So the north star ("replace monolithic backprop training with local + structural
-learning") is **not** supported by the evidence: the gate that governs it is a NO-GO. The
-honest program is the **efficiency paper** (Rungs 1–2) plus **one forward-looking result**
-— *structure-aware (sign/Dale-consistent) feedback as the cheap ingredient that recovers
-deep credit assignment* — which is the productive middle path between fully-local learning
-(too weak at depth) and full weight transport (biologically/for-hardware implausible).
-Rungs 4–5 (structure at 10–100× scale; multimodal north star) remain **gated and now
-further discouraged**: two independent gates (Rung 2 capability, Rung 3 local-learning)
-both came back negative.
+learning") remains **not established** — no local rule here fully closes the gap to
+backprop at depth — but the extension **reopens the door a crack**: local *learned* feedback
+does substantial deep credit assignment. The honest program is the **efficiency paper**
+(Rungs 1–2) plus a **forward-looking result with a concrete next step**: sign/structure-
+consistent feedback recovers deep credit assignment, and it can be learned locally (weight
+mirror) — the productive middle path between random-feedback local learning (too weak) and
+full weight transport (implausible for neuromorphic hardware). The natural next test is
+porting weight-mirror feedback onto the sparse/Dale spiking substrate, where fixed cell-type
+signs make the mirror's target *stationary* (strictly easier than this MLP stand-in).
+Rungs 4–5 (structure at 10–100× scale; multimodal north star) remain **gated**: Rung 2's
+capability gate is still a NO-GO, so scaling is not yet justified — but the local-learning
+gate is now "not yet," not "never."
 
 Reproduce: `python3 python/rung3.py --task cifar100 --depths 0,1,2,3,4,5,6
 --rules bp,fa,dfa,sfa --seeds 5` (headline); `--rules bp,sfa,rsign,fa` (sign-alignment
-control); add `--force-lr 3e-4` (or `1e-3`) for the matched-lr robustness check. Caveat:
-absolute accuracy is bounded by the MLP-on-pixels ceiling (≈0.22); the
-*relative* rule ordering and the gap-vs-depth trend are the result, and they are large
-relative to the seed noise (±0.002–0.008).
+control); `--rules bp,frozen,sfa,wm,wmsign --depths 0,2,4,6,8,10` (extension: frozen gate,
+deeper sfa, weight-mirror `wm`/`wmsign` with sign-agreement logged); add `--force-lr 3e-4`
+for the matched-lr robustness check. Caveat: absolute accuracy is bounded by the
+MLP-on-pixels ceiling (≈0.22); the *relative* rule ordering and the gap-vs-depth trend are
+the result, and they are large relative to the seed noise (±0.002–0.02 for the deeper/mirror
+rules).

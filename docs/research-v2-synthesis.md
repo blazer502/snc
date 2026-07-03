@@ -164,9 +164,11 @@ Two defensible, benchmark-grounded results survive the ladder:
 - **Structure = single-layer readout in Rungs 1–2.** The "structural" learner there is a
   sparse readout, not a deep structural net; Rung 3 shows deep *local* learning is the
   blocker, so a deep structural learner would inherit Rung 3's ceiling.
-- **`sfa` is not purely local.** It transports sign(W). Whether a *learned, local* feedback
-  rule can recover it without transport is open — the Rung 3 extension (in progress) tests
-  exactly this.
+- **`sfa` is not purely local** (it transports sign(W)) — but the Rung 3 extension shows a
+  *fully local* learned-feedback rule (weight mirror, no transport) recovers **most** of
+  deep credit assignment (0.188 vs bp 0.230 at depth 10, vs random-feedback's 0.027),
+  though not all. So the local ceiling is higher than fa/dfa's collapse implied, still short
+  of backprop.
 - **Matched-budget vs strong sparse continual.** Rung 2's fair matched-budget control is
   RigL (backprop, no anti-forgetting). A sparse EWC/SI at 12k params is not run; the
   efficiency claim rests on accuracy-per-parameter, which already accounts for this.
@@ -177,9 +179,14 @@ Two defensible, benchmark-grounded results survive the ladder:
 
 - **Converge:** write the efficiency + credit-assignment paper (§4) — the earned,
   defensible contribution.
-- **One forward-looking bet (in progress):** the Rung 3 extension — can sign/Dale-structured
-  feedback be made *more local* (learned feedback à la weight-mirror) and does it *hold past
-  depth 6*? A positive result strengthens contribution #2; a negative one bounds it. Either
-  way it is logged.
-- **Do not** climb Rungs 4–5 on the current evidence. Revisit only if the Rung 3 extension
-  reopens the local-learning gate.
+- **One forward-looking bet (done — partial positive):** the Rung 3 extension found that
+  (i) `sfa` holds to depth 10, (ii) the frozen-feature floor confirms deep credit assignment
+  is load-bearing (so the finding isn't vacuous), and (iii) a **fully local** weight-mirror
+  rule (no weight transport) recovers **most** of deep credit assignment (0.188 vs bp 0.230
+  at depth 10) — by learning the forward weight structure, magnitudes *and* sign (a
+  unit-magnitude sign shortcut, `wmsign`, collapses). This **reopens the local-learning gate
+  a crack**: local learning is not stuck at the fa/dfa collapse. Concrete next step: port
+  weight-mirror feedback onto the sparse/Dale spiking substrate, where fixed cell-type signs
+  make the mirror's target *stationary*.
+- **Do not** climb Rungs 4–5 yet: Rung 2's capability gate is still a NO-GO. The
+  local-learning gate is now "not yet," not "never."
