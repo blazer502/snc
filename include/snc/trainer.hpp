@@ -38,6 +38,31 @@ struct TrainConfig {
   float surrogate_scale = 0.3f;        // gamma in the triangular surrogate
   float feedback_scale = 1.0f;         // random-feedback matrix scale
   bool train_hidden = true;            // false => readout-only (reservoir mode)
+  // Weight-mirror feedback (Akrout 2019): instead of a FIXED random DFA matrix B,
+  // LEARN B locally so it aligns to the forward readout weights (B -> W_read^T) using
+  // only the readout's response to injected noise -- no weight/sign transport. On this
+  // Dale substrate the forward signs are a candidate STATIONARY target (see --dale).
+  bool mirror = false;
+  float mirror_lr = 0.01f;             // Hebbian probe rate:  B += lr * xi (x) y
+  float mirror_decay = 0.01f;          // B <- (1-decay) B + ... ; fixed point B* = W_read
+  float mirror_sigma = 1.0f;           // probe-noise std
+  int mirror_batch = 32;               // noise samples averaged per mirror step (denoises B)
+  // Dale constraint: fix each weight's SIGN to its pre-neuron's polarity (excitatory /
+  // inhibitory by cell type). This makes the forward sign structure STATIONARY, so the
+  // mirror's sign target never moves -- the hypothesised reason it works better here.
+  bool dale = false;
+  // Layer-wise feedback: instead of flat DFA (output error broadcast to every hidden
+  // neuron via B_[n_internal x classes]), propagate the learning signal BACKWARD along the
+  // forward edges -- L_j = sum_{e: j->i} B_syn[e] * L_i -- so error reaches deep layers
+  // through the topology, one hop at a time (Feedback Alignment). With --mirror the
+  // per-synapse feedback B_syn is LEARNED to align to the forward weight w[e]; without it,
+  // B_syn is fixed random (the FA control that Rung 3 shows collapses with depth).
+  bool layerwise = false;
+  // Per-layer feedback normalisation: rescale each hidden layer's L to unit RMS in the
+  // backward pass, so the learning signal does not vanish/explode through many hops
+  // (isolates alignment from feedback magnitude). Needs `layers` (widths per layer).
+  bool fb_norm = false;
+  std::vector<int> layers;             // [dim, hidden..., classes] -- for per-layer norm
   // Three-factor neuromodulated learning: instead of a supervised per-output
   // error, sample an action from the output, receive a single scalar reward
   // (right/wrong), and modulate the eligibility by the reward advantage
@@ -54,6 +79,7 @@ struct EpochStats {
   long long spikes = 0;
   long long synaptic_events = 0;
   double energy = 0.0;                 // alpha*spikes + beta*events
+  double sign_agree = 0.0;             // mirror mode: frac sign(B)==sign(W_read) over readout edges
 };
 
 class Trainer {
@@ -84,9 +110,17 @@ class Trainer {
   std::vector<float> w_;               // signed weight per synapse
   std::vector<long long> syn_deliv_;   // per-synapse spike deliveries (training)
   std::vector<long long> neur_fire_;   // per-neuron firings (training)
-  std::vector<float> B_;               // [num_internal * classes] random feedback
+  std::vector<float> B_;               // [num_internal * classes] feedback (fixed or mirror-learned)
   std::vector<int> internal_idx_;      // internal neuron id -> row in B_ (or -1)
+  int n_internal_ = 0;
   int classes_ = 0;
+  // Readout edges (internal j -> output channel k) for the mirror probe: the forward
+  // map y = W_read . xi and the target W_read for the sign-agreement diagnostic.
+  struct ReadoutEdge { int syn; int iidx; int k; };
+  std::vector<ReadoutEdge> readout_;
+  std::mt19937_64 mirror_rng_;
+  std::vector<int8_t> syn_sign_;       // Dale mode: fixed sign (+1/-1) per synapse (else empty)
+  std::vector<float> B_syn_;           // layerwise mode: per-synapse feedback weight (fixed or mirrored)
   std::mt19937_64 action_rng_;         // samples actions in reward_mode
   float reward_baseline_ = 0.0f;       // EMA reward (neuromodulator reference)
 
@@ -104,6 +138,12 @@ class Trainer {
 
   void apply_update(const std::vector<double>& elig,
                     const std::vector<float>& counts, int label);
+
+  // Weight-mirror: one Akrout probe step driving B toward the forward readout weights,
+  // transport-free (uses the readout only as a forward map on injected noise).
+  void mirror_step();
+  // Fraction of readout edges where sign(B[j,k]) == sign(W_read[j,k]) (chance 0.5).
+  double sign_agreement() const;
 };
 
 }  // namespace snc

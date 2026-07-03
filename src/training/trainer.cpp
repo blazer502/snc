@@ -16,6 +16,17 @@ Trainer::Trainer(const SNNGraph& graph, const TrainConfig& cfg)
   std::uniform_real_distribution<float> wu(0.0f, cfg_.w_init);
   w_.resize(g_.num_synapses());
   for (float& w : w_) w = wu(rng);
+  // Dale: fix each synapse's sign to its pre-neuron's polarity, and init with that sign.
+  if (cfg_.dale) {
+    syn_sign_.assign(g_.num_synapses(), 1);
+    for (int i = 0; i < g_.num_neurons; ++i) {
+      const int8_t s = (g_.sign[i] < 0) ? -1 : 1;
+      for (int e = g_.row_ptr[i]; e < g_.row_ptr[i + 1]; ++e) {
+        syn_sign_[e] = s;
+        w_[e] = s * std::fabs(w_[e]);
+      }
+    }
+  }
   syn_deliv_.assign(g_.num_synapses(), 0);
   neur_fire_.assign(g_.num_neurons, 0);
 
@@ -29,12 +40,35 @@ Trainer::Trainer(const SNNGraph& graph, const TrainConfig& cfg)
   // Random fixed feedback matrix B for hidden learning signals (broadcast
   // alignment). One row per internal (hidden) neuron.
   internal_idx_.assign(g_.num_neurons, -1);
-  int n_internal = 0;
+  n_internal_ = 0;
   for (int i = 0; i < g_.num_neurons; ++i)
-    if (g_.role[i] == GraphRole::INTERNAL) internal_idx_[i] = n_internal++;
+    if (g_.role[i] == GraphRole::INTERNAL) internal_idx_[i] = n_internal_++;
   std::normal_distribution<float> bn(0.0f, cfg_.feedback_scale);
-  B_.resize(static_cast<std::size_t>(n_internal) * classes_);
+  B_.resize(static_cast<std::size_t>(n_internal_) * classes_);
   for (float& b : B_) b = bn(rng);
+
+  // Layer-wise feedback: one feedback weight per forward synapse, init random (the fixed-FA
+  // control); the mirror aligns it to w[e]. Feedback flows back along the forward topology.
+  if (cfg_.layerwise) {
+    B_syn_.resize(g_.num_synapses());
+    for (float& b : B_syn_) b = bn(rng);
+  }
+
+  // Readout edges: synapses from an INTERNAL neuron to an OUTPUT neuron. W_read[j,k] is
+  // that synapse's (signed) weight; the mirror drives B[j,k] toward it.
+  // NOTE: this is a READOUT mirror -- it aligns feedback to the internal->output weights.
+  // In a >1-hidden-layer net only the LAST hidden layer has such edges, so earlier layers'
+  // B rows decay to 0 and freeze; deep nets need a per-layer mirror (future work). Valid as
+  // written for single-hidden-layer (the tested config) and the last-layer feedback.
+  for (int i = 0; i < g_.num_neurons; ++i) {
+    if (internal_idx_[i] < 0) continue;
+    for (int e = g_.row_ptr[i]; e < g_.row_ptr[i + 1]; ++e) {
+      const int p = g_.post_ids[e];
+      if (g_.role[p] == GraphRole::OUTPUT && g_.channel[p] >= 0 && g_.channel[p] < classes_)
+        readout_.push_back({e, internal_idx_[i], g_.channel[p]});
+    }
+  }
+  mirror_rng_.seed(cfg_.seed ^ 0xDA1E5EEDC0DEULL);
 
   action_rng_.seed(cfg_.seed ^ 0xA5A5C0FFEEULL);
   reward_baseline_ = 1.0f / classes_;  // start the baseline at chance
@@ -183,11 +217,46 @@ void Trainer::apply_update(const std::vector<double>& elig,
 
   // Per-neuron learning signal L_j.
   std::vector<float> L(g_.num_neurons, 0.0f);
-  for (int j = 0; j < g_.num_neurons; ++j) {
-    if (g_.role[j] == GraphRole::OUTPUT && g_.channel[j] >= 0 &&
-        g_.channel[j] < classes_) {
+  for (int j = 0; j < g_.num_neurons; ++j)
+    if (g_.role[j] == GraphRole::OUTPUT && g_.channel[j] >= 0 && g_.channel[j] < classes_)
       L[j] = delta[g_.channel[j]];
-    } else if (cfg_.train_hidden && internal_idx_[j] >= 0) {
+
+  if (cfg_.train_hidden && cfg_.layerwise) {
+    // Feedback Alignment: propagate L backward along the forward edges. Neurons are
+    // numbered contiguously by layer and edges go strictly forward, so DESCENDING id order
+    // is reverse-layer order: when we reach hidden j, every post it targets is already set.
+    const auto& rp = g_.row_ptr;
+    if (cfg_.fb_norm && cfg_.layers.size() >= 3) {
+      // Layer-by-layer, rescaling each hidden layer's L to unit RMS so the feedback signal
+      // does not vanish/explode across depth (isolates alignment from magnitude).
+      std::vector<int> off(cfg_.layers.size() + 1, 0);
+      for (std::size_t l = 0; l < cfg_.layers.size(); ++l) off[l + 1] = off[l] + cfg_.layers[l];
+      for (int l = static_cast<int>(cfg_.layers.size()) - 2; l >= 1; --l) {
+        double sumsq = 0.0;
+        int cnt = 0;
+        for (int j = off[l]; j < off[l + 1]; ++j) {
+          if (g_.role[j] != GraphRole::INTERNAL) continue;
+          float s = 0.0f;
+          for (int e = rp[j]; e < rp[j + 1]; ++e) s += B_syn_[e] * L[g_.post_ids[e]];
+          L[j] = s;
+          sumsq += static_cast<double>(s) * s;
+          ++cnt;
+        }
+        const double rms = cnt ? std::sqrt(sumsq / cnt) : 0.0;
+        if (rms > 1e-12)
+          for (int j = off[l]; j < off[l + 1]; ++j) L[j] /= static_cast<float>(rms);
+      }
+    } else {
+      for (int j = g_.num_neurons - 1; j >= 0; --j) {
+        if (g_.role[j] != GraphRole::INTERNAL) continue;
+        float s = 0.0f;
+        for (int e = rp[j]; e < rp[j + 1]; ++e) s += B_syn_[e] * L[g_.post_ids[e]];
+        L[j] = s;
+      }
+    }
+  } else if (cfg_.train_hidden) {
+    for (int j = 0; j < g_.num_neurons; ++j) {          // flat DFA
+      if (internal_idx_[j] < 0) continue;
       const float* b = &B_[static_cast<std::size_t>(internal_idx_[j]) * classes_];
       float s = 0.0f;
       for (int k = 0; k < classes_; ++k) s += b[k] * delta[k];
@@ -204,7 +273,85 @@ void Trainer::apply_update(const std::vector<double>& elig,
       if (lpost == 0.0f) continue;
       w_[e] -= scale * lpost * static_cast<float>(elig[e]);
       w_[e] = std::clamp(w_[e], -cfg_.w_max, cfg_.w_max);
+      if (!syn_sign_.empty())                    // Dale: never let the sign flip
+        w_[e] = (syn_sign_[e] > 0) ? std::max(0.0f, w_[e]) : std::min(0.0f, w_[e]);
     }
+}
+
+void Trainer::mirror_step() {
+  // Akrout weight mirror: probe the readout with noise xi, observe y = W_read . xi, and
+  // nudge B toward the input->output correlation. Fixed point B[j,k] = W_read[j,k], so the
+  // DFA feedback L_j = sum_k B[j,k] delta_k -> (W_read^T delta)_j -- backprop's feedback --
+  // learned WITHOUT reading any weight/sign of W (only its response to xi).
+  const int M = std::max(1, cfg_.mirror_batch);
+  if (cfg_.layerwise) {
+    // Global per-synapse probe: inject noise xi over all neurons, take ONE forward step
+    // y = W . xi, and correlate. E[xi_pre * y_post] = w[e] * sigma^2 -> B_syn[e] -> w[e].
+    const int n = g_.num_neurons;
+    const auto& rp = g_.row_ptr;
+    const auto& post = g_.post_ids;
+    std::normal_distribution<float> nz(0.0f, cfg_.mirror_sigma);
+    std::vector<float> xi(n), y(n);
+    std::vector<double> acc(g_.num_synapses(), 0.0);
+    for (int m = 0; m < M; ++m) {
+      for (float& x : xi) x = nz(mirror_rng_);
+      std::fill(y.begin(), y.end(), 0.0f);
+      for (int i = 0; i < n; ++i) {
+        const float xii = xi[i];
+        for (int e = rp[i]; e < rp[i + 1]; ++e) y[post[e]] += w_[e] * xii;
+      }
+      for (int i = 0; i < n; ++i) {
+        const float xii = xi[i];
+        for (int e = rp[i]; e < rp[i + 1]; ++e)
+          acc[e] += static_cast<double>(xii) * y[post[e]];
+      }
+    }
+    const float a = 1.0f - cfg_.mirror_decay, lr = cfg_.mirror_lr / M;
+    for (std::size_t e = 0; e < B_syn_.size(); ++e)
+      B_syn_[e] = a * B_syn_[e] + lr * static_cast<float>(acc[e]);
+    return;
+  }
+  if (readout_.empty()) return;
+  std::normal_distribution<float> nz(0.0f, cfg_.mirror_sigma);
+  std::vector<float> xi(n_internal_), y(classes_);
+  std::vector<double> acc(static_cast<std::size_t>(n_internal_) * classes_, 0.0);
+  for (int m = 0; m < M; ++m) {                 // average M noise probes -> denoise B*=W_read
+    for (float& x : xi) x = nz(mirror_rng_);
+    std::fill(y.begin(), y.end(), 0.0f);
+    for (const ReadoutEdge& r : readout_)       // y_k = sum_j W_read[j,k] xi_j
+      y[r.k] += w_[r.syn] * xi[r.iidx];
+    for (int j = 0; j < n_internal_; ++j) {
+      const float xj = xi[j];
+      double* a = &acc[static_cast<std::size_t>(j) * classes_];
+      for (int k = 0; k < classes_; ++k) a[k] += static_cast<double>(xj) * y[k];
+    }
+  }
+  const float a = 1.0f - cfg_.mirror_decay, lr = cfg_.mirror_lr / M;
+  for (std::size_t i = 0; i < B_.size(); ++i)   // B <- (1-decay) B + lr * <xi (x) y>
+    B_[i] = a * B_[i] + lr * static_cast<float>(acc[i]);
+}
+
+double Trainer::sign_agreement() const {
+  long long agree = 0, total = 0;
+  if (cfg_.layerwise) {                          // per-synapse B_syn vs forward w
+    for (int i = 0; i < g_.num_neurons; ++i) {   // only INTERNAL-pre edges (those used in FA)
+      if (g_.role[i] != GraphRole::INTERNAL) continue;
+      for (int e = g_.row_ptr[i]; e < g_.row_ptr[i + 1]; ++e) {
+        if (w_[e] == 0.0f) continue;
+        if ((B_syn_[e] >= 0.0f) == (w_[e] >= 0.0f)) ++agree;
+        ++total;
+      }
+    }
+    return total ? static_cast<double>(agree) / total : 0.0;
+  }
+  for (const ReadoutEdge& r : readout_) {
+    const float w = w_[r.syn];
+    if (w == 0.0f) continue;                    // undefined forward sign
+    const float b = B_[static_cast<std::size_t>(r.iidx) * classes_ + r.k];
+    if ((b >= 0.0f) == (w >= 0.0f)) ++agree;
+    ++total;
+  }
+  return total ? static_cast<double>(agree) / total : 0.0;
 }
 
 EpochStats Trainer::train_epoch(const Dataset& train, const Dataset& test,
@@ -239,12 +386,14 @@ EpochStats Trainer::train_epoch(const Dataset& train, const Dataset& test,
     if (pred == y) ++correct;
 
     apply_update(elig, counts, y);
+    if (cfg_.mirror && cfg_.train_hidden) mirror_step();   // keep B aligned to the drifting W_read
   }
 
   st.loss = train.size() ? loss_sum / train.size() : 0.0;
   st.train_acc = train.size() ? static_cast<double>(correct) / train.size() : 0.0;
   st.test_acc = evaluate(test);
   st.energy = 1.0 * st.spikes + 0.2 * st.synaptic_events;
+  st.sign_agree = cfg_.mirror ? sign_agreement() : 0.0;
   return st;
 }
 
