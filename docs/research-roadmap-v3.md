@@ -133,6 +133,15 @@ spending on a probe surviving.
   Dale-stationarity ablation (sign-constrained vs sign-free weights). *Pass:* the BPTT−mirror
   gap stays bounded with depth while fixed-DFA's widens, and Dale-constrained is provably
   better (faster / higher sign-agreement / holds deeper). *Gated on* steps 1 + 4.
+  > **Outcome (executed early — [substrate-mirror-port.md](substrate-mirror-port.md)):
+  > NO-GO.** Built the layer-wise per-synapse mirror (FA backprop-transpose, transport-free,
+  > reviewed-correct). On 1/2/3-hidden MNIST: the mirror *aligns* even at depth (sign-agree
+  > 0.71→0.87) but **loses to flat DFA at depth 3** (0.747 vs 0.835), and per-layer
+  > normalization doesn't rescue it. Crucially the **premise fails** — flat DFA does NOT
+  > collapse with depth here (MNIST-on-substrate needs no deep credit assignment), so there
+  > is nothing to rescue. A fair test needs a task where DFA genuinely collapses (SHD in the
+  > C++ trainer) — a large build the evidence no longer justifies. **The local-learning
+  > thread does not reopen; the following two milestones are moot.**
 - **First composition of the two levers:** a genuinely *deep* structural learner
   (grow/prune/consolidate at every layer, not a single readout) trained by the mirror on
   Split-CIFAR-100. *Pass:* keeps the ~7–9× accuracy-per-parameter lead when deep *and*

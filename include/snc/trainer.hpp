@@ -51,6 +51,18 @@ struct TrainConfig {
   // inhibitory by cell type). This makes the forward sign structure STATIONARY, so the
   // mirror's sign target never moves -- the hypothesised reason it works better here.
   bool dale = false;
+  // Layer-wise feedback: instead of flat DFA (output error broadcast to every hidden
+  // neuron via B_[n_internal x classes]), propagate the learning signal BACKWARD along the
+  // forward edges -- L_j = sum_{e: j->i} B_syn[e] * L_i -- so error reaches deep layers
+  // through the topology, one hop at a time (Feedback Alignment). With --mirror the
+  // per-synapse feedback B_syn is LEARNED to align to the forward weight w[e]; without it,
+  // B_syn is fixed random (the FA control that Rung 3 shows collapses with depth).
+  bool layerwise = false;
+  // Per-layer feedback normalisation: rescale each hidden layer's L to unit RMS in the
+  // backward pass, so the learning signal does not vanish/explode through many hops
+  // (isolates alignment from feedback magnitude). Needs `layers` (widths per layer).
+  bool fb_norm = false;
+  std::vector<int> layers;             // [dim, hidden..., classes] -- for per-layer norm
   // Three-factor neuromodulated learning: instead of a supervised per-output
   // error, sample an action from the output, receive a single scalar reward
   // (right/wrong), and modulate the eligibility by the reward advantage
@@ -108,6 +120,7 @@ class Trainer {
   std::vector<ReadoutEdge> readout_;
   std::mt19937_64 mirror_rng_;
   std::vector<int8_t> syn_sign_;       // Dale mode: fixed sign (+1/-1) per synapse (else empty)
+  std::vector<float> B_syn_;           // layerwise mode: per-synapse feedback weight (fixed or mirrored)
   std::mt19937_64 action_rng_;         // samples actions in reward_mode
   float reward_baseline_ = 0.0f;       // EMA reward (neuromodulator reference)
 

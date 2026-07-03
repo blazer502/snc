@@ -59,6 +59,8 @@ struct Options {
   float mirror_sigma = 1.0f;
   int mirror_batch = 32;
   int dale = 0;                      // 1 => Dale-sign-constrained weights (stationary sign target)
+  int layerwise = 0;                 // 1 => layer-wise FA feedback (per-synapse B, deep credit)
+  int fb_norm = 0;                   // 1 => per-layer feedback RMS normalization (anti-vanishing)
   uint64_t seed = 1;
 };
 
@@ -129,6 +131,8 @@ Options parse(int argc, char** argv) {
     if (arg_v(i, argc, argv, "--mirror-sigma", o.mirror_sigma)) continue;
     if (arg_v(i, argc, argv, "--mirror-batch", o.mirror_batch)) continue;
     if (arg_v(i, argc, argv, "--dale", o.dale)) continue;
+    if (arg_v(i, argc, argv, "--layerwise", o.layerwise)) continue;
+    if (arg_v(i, argc, argv, "--fb-norm", o.fb_norm)) continue;
     if (arg_v(i, argc, argv, "--seed", o.seed)) continue;
     std::fprintf(stderr, "unknown arg: %s\n", a.c_str());
     usage();
@@ -222,6 +226,9 @@ int main(int argc, char** argv) {
   cfg.mirror_sigma = o.mirror_sigma;
   cfg.mirror_batch = o.mirror_batch;
   cfg.dale = (o.dale != 0);
+  cfg.layerwise = (o.layerwise != 0);
+  cfg.fb_norm = (o.fb_norm != 0);
+  cfg.layers = layers;
   cfg.seed = o.seed;
 
   GraphStats gs = compute_stats(g);

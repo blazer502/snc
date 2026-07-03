@@ -96,3 +96,59 @@ Reproduce: `./build/snc_train --dataset mnist --data-dir data/mnist --structure 
 --hidden 256 --num-train 5000 --num-test 1000 --num-steps 20 --epochs 10 --synapse-budget
 40000 --lr 1.0 --mirror 1 --mirror-batch 256 --seed 1` (mirror); `--mirror 0 --feedback 0.1`
 (gain-matched fixed-DFA); `--mirror 1 --dale 1` (Dale ablation).
+
+---
+
+## Deep per-layer mirror (the medium-term milestone / last gate)
+
+The readout-only mirror above aligns only the last layer's feedback. The real test: a
+**layer-wise** mirror on a *deep* spiking net, where flat DFA is supposed to collapse
+(Rung 3; the repo's Exp-3). Built `--layerwise 1`: the learning signal propagates BACKWARD
+along the forward edges (`L_j = Σ_{e:j→i} B_syn[e]·L_i`, in reverse-topological = descending-id
+order — valid because the generated graphs are strictly forward-layered and contiguous by
+layer, verified), with a transport-free per-synapse Akrout mirror driving `B_syn[e] → w[e]`.
+Three modes: `flatDFA` (baseline), `lwFixed` (random per-synapse FA control), `lwMirror`.
+Adversarial review confirmed the backward pass is the correct transpose and the mirror
+fixed-point is right; it flagged that for >1 hidden layer the recursion drops the intermediate
+surrogate ψ (inherent to scalar e-prop — so this is *FA with aligned feedback*, not exact
+backprop) and a feedback-magnitude confound.
+
+**Depth sweep** (MNIST, static-snc, 1/2/3 hidden layers × 256, 3 seeds, mean test acc):
+
+| depth | flatDFA | lwFixed | **lwMirror** |
+|--:|--:|--:|--:|
+| 1 | 0.690 | 0.647 | **0.804** |
+| 2 | 0.731 | 0.443 | **0.847** |
+| 3 | **0.835** | 0.543 | 0.747 |
+
+**Verdict — NO-GO, for two independent reasons.**
+1. **The testbed lacks pressure.** Flat DFA does **not** collapse with depth here (0.835,
+   stable, at depth 3) — MNIST on this substrate does not *need* deep credit assignment, so
+   there is no collapse for the mirror to rescue. Exactly Rung 3's lesson that MNIST is
+   non-discriminating for credit-assignment-vs-depth.
+2. **The mirror degrades at depth**, losing to flat DFA by depth 3 (0.747 vs 0.835). And it
+   is **not an alignment failure** — the honest sign-agreement (restricted to the edges the
+   FA actually uses) stays high with depth (0.71 → 0.87). The aligned feedback's *magnitude
+   vanishes* through hops (|w|<1, no normalization) and the multi-layer ψ-approximation
+   attenuates deep signals. A per-layer RMS-normalization control does **not** rescue it
+   (it destabilizes: depth-3 0.65, depth-2 0.65). So the mirror wins shallow (1–2 layers,
+   partly the same magnitude confound as §above) but does not hold deep.
+
+**What this means.** The deep per-layer mirror is built, correct, and *aligns* even at depth
+— but it does not demonstrate a depth *advantage* on the substrate. The proper test (a task
+where DFA genuinely collapses with depth) is not MNIST-on-this-substrate; it would need a
+harder/temporal task (e.g. SHD) ported into the C++ e-prop trainer — a large build the
+evidence does not justify, since even a clean deep result reaches parity with backprop, not
+a capability win. **The local-learning thread does not reopen.** Two gates now agree — the
+shallow port (marginal, Dale failed) and the deep sweep (NO-GO) — that the transport-free
+mirror, while a real and correct mechanism, is not a capability lever on this substrate.
+
+**Conclusion for the program.** After Rungs 1–3, the extension, both capability probes, and
+the shallow + deep substrate ports, the evidence is consistent and now complete: the
+**efficiency + transport-free-credit-assignment result is the terminal, bankable
+deliverable**; the capability north star is not reachable on this path. The disciplined next
+step is to write that paper, not to keep climbing.
+
+Reproduce (deep): `./build/snc_train ... --hidden 256,256,256 --layerwise 1 --mirror 1
+--mirror-batch 8` (mirror) · `--layerwise 1 --mirror 0` (fixed-FA control) · `--layerwise 0`
+(flat-DFA) · add `--fb-norm 1` for the per-layer-normalization control.
