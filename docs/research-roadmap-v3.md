@@ -87,6 +87,12 @@ spending on a probe surviving.
 
 ### Near-term (weeks; hours-to-days of compute, mostly pure Python)
 
+> **Probe outcomes (executed — see [probes-h1-h2-results.md](probes-h1-h2-results.md)):**
+> **H1 = qualified pass, lr-fragile** (holds to depth 20 at lr 1e-4, collapses at higher lr);
+> **H2 = trustworthy NO-GO** (a matched modular prior ties i.i.d. and slightly *loses* OOD on
+> COGS/SCAN). Neither opens a clean capability door — the gated substrate port (step 4 / big
+> bet) stays the one live thread, now conditioned on the port demonstrating *stability*.
+
 1. **Harden the weight-mirror crack (H1 de-risk).** `python/rung3.py`: 5+ seeds, an
    lr × mirror-decay × noise-σ robustness grid, depth extended 10 → 15 → 20.
    **Go:** median depth-10 wm ≥ halfway between the fa floor (0.027) and bp (0.230),
