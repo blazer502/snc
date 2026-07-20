@@ -71,28 +71,76 @@ same accuracy by a different route (delays + leak + adaptation). This is precise
 "strengthened baseline absorbs the morphology" outcome the prior-art pass predicted (and that the
 in-repo AdLIF-drop-in-hurts null, 0.758<0.777, foreshadowed).
 
-**T2 binding, P=4 (5 classes) — the decisive gate:** *pending (running).* P=2 is easy (a 45-unit
-point net trivially handles 2 pairs); P=4 is where a point neuron must disentangle *how many* of
-four separate pairs coincided — the regime where subunit routing could finally separate from a
-flat point neuron. This is the run that decides Rung A.
+**T2 binding, P=4 (5 classes, 3 seeds, 60 epochs, matched params ~1320) — the pre-registered
+decisive gate:**
 
-## Interpretation (so far)
+| arm | acc | params |
+|---|--:|--:|
+| morph (soma-of-subunits) | **0.715 ± 0.014** | 1317 |
+| point-LIF+delays+AdLIF | **0.701 ± 0.007** | 1339 |
+| mult (timing-free) | 0.203 | 1321 (chance 0.20 ✓) |
+| morph τ→∞ (coincidence off) | 0.620 | 1317 |
+| morph / point @ delay-shuffle | 0.196 / 0.198 | (chance ✓) |
 
-- The controls and rate-balance are sound; the experiment is measuring what it claims to.
-- On the tasks run, a matched-budget morphological prior is **at parity** with the strongest
-  delay-capable point neuron — a **preliminary KILL** for the "morphology is a learnability lever"
-  hypothesis, consistent with the fact-checked expectation of a *small* effect (DCLS's own
-  learned-vs-random-delay ablation is ~1%).
-- **The decisive P=4 result is required before Rung A is called.** If P=4 also shows parity, Rung A
-  is a clean, honest NO-GO (ship v3 as terminal on this axis, per the roadmap kill-criteria); if
-  P=4 shows a real, delay-shuffle-attributable morph advantage that τ→∞ removes, the wiring prior
-  earns a scale test (T3 = SHD).
+**G = morph − point = +0.014.** The direction *flipped positive* vs P=2 (−0.003 → +0.014), and the
+gap is fully timing-attributable ((G−G_shuffle)/G = 1.14; delay-shuffle → chance) — consistent with
+"subunit routing helps more as the number of pairs grows." **But +1.4 pts is below the
+pre-registered GO bar of +3 pts and is within seed noise** (morph std 0.014, 3 seeds). Per the
+pre-registered gate, **P=4 does NOT trigger GO** — the "small-effect, underpowered inconclusive"
+outcome the fact-check flagged as most likely (DCLS's own learned-vs-random delay ablation is ~1%).
+
+**Exploratory scaling analysis (NOT the pre-registered gate — reported as exploratory):** the
+mechanism predicts G should *grow with P*. A P ∈ {2,4,6,8} sweep (K=P, one subunit per pair,
+matched params, 5 seeds, 60 epochs, fixed soma width H=8):
+
+| P | classes | morph | point | G = morph − point | paired t |
+|--:|--:|--:|--:|--:|--:|
+| 2 | 3 | 0.848 ± 0.035 | 0.877 ± 0.023 | −0.029 | −1.93 |
+| 4 | 5 | 0.611 ± 0.009 | 0.662 ± 0.015 | **−0.051** | **−4.88** |
+| 6 | 7 | 0.478 ± 0.068 | 0.501 ± 0.009 | −0.023 | −0.67 |
+| 8 | 9 | 0.395 ± 0.026 | 0.388 ± 0.013 | +0.008 | +0.48 |
+
+**The gap does NOT grow with P; it is negative-to-zero throughout** (morph significantly *worse* at
+P=4, t=−4.88; tied elsewhere). The single mildly-positive standalone point (P=4, G=+0.014) used a
+wider soma (H=16) and 3 seeds — a **capacity/config artifact** that vanishes under 5 seeds at fixed
+H=8. There is **no robust morphological learnability advantage at any task complexity.**
+
+## Verdict: Rung A is a NO-GO (KILL)
+
+At matched total budget, the morphological soma-of-subunits prior gives **no learnability advantage**
+over the substrate's strongest delay-capable point neuron (LIF + learnable delays + AdLIF) — it ties
+or loses, is harder to optimize, and shows no advantage that grows with task complexity. This meets
+the pre-registered KILL condition (parity-or-worse on the decisive matched-budget task), so **SHD/T3
+is not required** and the expensive C++/CUDA/substrate work stays **un-started**. The result is
+exactly the fact-checked prediction — a strengthened, delay-capable baseline absorbs the morphology
+(the bitter lesson; cf. the in-repo AdLIF-drop-in null 0.758<0.777) — and the *expected-small* effect
+(DCLS's own analog ablation ~1%) turned out to be *absent* here.
+
+**Scope of the negative (what is and isn't closed).** Closed: *"replace the scalar activation with a
+morphological timing-coincidence nonlinearity"* is not, on this evidence, a matched-budget
+learnability lever over a good point neuron — the **third** of the three original ideas. **Not tested
+here, and still open:** the reward/RL interaction (Rung C) and unbiased structural *growth* (Rung B) —
+the two ideas that already carry positive signal in-repo (reward-only learning works; structure helps
+3.4× more under reward). Because Rung A gates B/C on "morphology beats point," and it does not, the
+honest pivot is to pursue the **RL + grown-structure** threads *without* the morphological-neuron
+premise, rather than to spend on the substrate port.
+
+## Threats to this negative (kept honest)
+
+- **One subunit design.** This is a graded-sigmoid soma-of-subunits under surrogate-BPTT. A
+  spiking subunit gate, a grown routing (Rung B), or a different soma could differ — but the burden
+  was on morph to show a matched-budget advantage, and across P and capacity it did not.
+- **Synthetic tasks, no SHD.** T3 was gated behind a T2 win that never came, so it was not run; a
+  real-audio advantage is not excluded, only made unlikely by the absence of any synthetic signal.
+- **morph is the harder-to-optimize arm.** Its underperformance is partly trainability — but that
+  is itself a strike against it as a practical lever, and the point baseline was given equal budget.
 
 ## Reproduce
 
 ```bash
 python3 python/rung_a.py --selftest
 python3 python/rung_a.py --task lag     --seeds 2 --epochs 30                 # T1 floor
-python3 python/rung_a.py --task binding --P 2 --seeds 3 --epochs 45           # T2 (parity)
-python3 python/rung_a.py --task binding --P 4 --Hm 16 --K 4 --seeds 3 --epochs 60   # decisive
+python3 python/rung_a.py --task binding --P 2 --seeds 3 --epochs 45           # T2 P=2 (parity)
+python3 python/rung_a.py --task binding --P 4 --Hm 16 --K 4 --seeds 3 --epochs 60   # T2 P=4
+python3 python/rung_a_sweep.py    # exploratory P-sweep (K=P, matched params, 5 seeds)
 ```

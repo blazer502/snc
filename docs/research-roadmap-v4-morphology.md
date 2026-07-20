@@ -199,8 +199,15 @@ a positive — the discipline is to run the pre-registered factorial and let the
 - **Red-team caught the load-bearing flaw:** the first harness differed only by `use_delays` (no
   subunits), so it measured *learnable delays* (already known: +3.4 pts SHD; DCLS) under a
   mislabeled "shape" banner, against a delay-*stripped* strawman. Rebuilt to test the actual
-  subunit shape with delays in both arms — see the decisive T2 result recorded in
-  [`rung-a-results.md`](rung-a-results.md).
+  subunit shape with delays in both arms.
+- **VERDICT: Rung A is a NO-GO** ([`rung-a-results.md`](rung-a-results.md)). At matched total budget
+  the morphological soma-of-subunits prior gives *no* learnability advantage over the strongest
+  delay-capable point neuron — parity-to-worse across a 5-seed P∈{2,4,6,8} sweep, no advantage that
+  grows with task complexity (the strengthened baseline absorbs it; the bitter lesson). **Rung A
+  gates B/C, so the morphological-neuron premise does not license the substrate port.** Per the
+  kill-criteria, v3 stays terminal on the *replace-the-activation* axis. What remains open (and
+  carries positive in-repo signal) is the **RL/reward** thread and **unbiased structural growth** —
+  pursue those *without* the "morphology beats point" premise (see Rungs B/C, de-confounded).
 
 *One-line summary: v4 asks whether the point neuron was the ceiling — but honestly, as a
 matched-budget **learnability** question, not an expressivity one: does a grown dendritic
