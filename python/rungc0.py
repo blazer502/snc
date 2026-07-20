@@ -91,13 +91,25 @@ def main():
               f"{gm:11.6g} {en:11.4f} {fr:10.5f}", flush=True)
 
     tax = [r["tax"] for r in rows]
-    print("\n[Rung C-0 verdict] Spearman rank-correlation of reward-TAX with each variance signature:")
+    print("\n[global rank-correlation] reward-TAX vs each variance signature (CAVEAT: raw tax is "
+          "non-monotone in baseline strength -- floor/ceiling -- so this global stat is unreliable):")
     for key in ["grad_var", "grad_mean", "entropy"]:
-        rho = spearman(tax, [r[key] for r in rows])
-        print(f"  tax vs {key:10s} : rho = {rho:+.3f}")
-    print("  Interpretation: rho -> +1  => tax is explained by REINFORCE variance (structure "
-          "incidental) => confound CONFIRMED, expect Rung C NO-GO. rho ~ 0 => tax is NOT a pure "
-          "variance effect => structure may be a real reward-learnability prior (build the task).")
+        print(f"  tax vs {key:10s} : Spearman rho = {spearman(tax, [r[key] for r in rows]):+.3f}")
+
+    # The controlled statistic: matched-budget pairs (snc vs rand) hold baseline strength ~fixed.
+    print("\n[matched-budget pairs] the controlled signal -- does structure lower entropy/tax at "
+          "equal budget?")
+    by = {r["name"]: r for r in rows}
+    for b in ["40k", "20k", "8k"]:
+        s, rd = by.get(f"snc-{b}"), by.get(f"rand-{b}")
+        if s and rd:
+            print(f"  {b:>4}: tax snc/rand = {s['tax']:.3f}/{rd['tax']:.3f}  "
+                  f"entropy snc/rand = {s['entropy']:.3f}/{rd['entropy']:.3f}  "
+                  f"(structure lower-entropy: {s['entropy'] < rd['entropy']})")
+    print("  Interpretation: structure systematically LOWER entropy at matched budget => its reward "
+          "advantage is mediated by lower REINFORCE variance => confound real. But observation cannot "
+          "separate 'structure->low variance->less tax' (KILL) from 'structure better-conditioned at "
+          "equal variance' (GO): that needs the Rung 1 interventional variance ladder.")
 
 
 if __name__ == "__main__":
