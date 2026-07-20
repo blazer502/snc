@@ -194,6 +194,12 @@ void Trainer::apply_update(const std::vector<double>& elig,
   for (int k = 0; k < classes_; ++k) { p[k] = std::exp(counts[k] - mx); sum += p[k]; }
   for (int k = 0; k < classes_; ++k) p[k] /= static_cast<float>(sum);
 
+  // Rung-0 diagnostic: policy entropy H = -sum_k p_k ln p_k (both modes).
+  double H = 0.0;
+  for (int k = 0; k < classes_; ++k)
+    if (p[k] > 0.0f) H -= static_cast<double>(p[k]) * std::log(static_cast<double>(p[k]));
+  dbg_sum_ent_ += H;
+
   // Output learning signal delta_k.
   std::vector<float> delta(classes_);
   if (cfg_.reward_mode) {
@@ -209,6 +215,7 @@ void Trainer::apply_update(const std::vector<double>& elig,
     const float R = (a == label) ? 1.0f : 0.0f;
     const float adv = R - reward_baseline_;
     for (int k = 0; k < classes_; ++k) delta[k] = adv * (p[k] - (k == a ? 1.0f : 0.0f));
+    dbg_sum_adv_ += adv; dbg_sumsq_adv_ += static_cast<double>(adv) * adv;   // Rung-0: adv variance
     reward_baseline_ = cfg_.reward_baseline_decay * reward_baseline_ +
                        (1.0f - cfg_.reward_baseline_decay) * R;
   } else {
@@ -267,15 +274,37 @@ void Trainer::apply_update(const std::vector<double>& elig,
   // Gradient-descent step: w_s -= lr * L_post(s) * E_s / T  (T-normalised).
   const float scale = cfg_.lr / std::max(1, cfg_.num_steps);
   const auto& rp = g_.row_ptr;
+  double gn2 = 0.0;                               // Rung-0: squared L2 norm of this sample's update
   for (int i = 0; i < g_.num_neurons; ++i)
     for (int e = rp[i]; e < rp[i + 1]; ++e) {
       const float lpost = L[g_.post_ids[e]];
       if (lpost == 0.0f) continue;
-      w_[e] -= scale * lpost * static_cast<float>(elig[e]);
+      const float upd = scale * lpost * static_cast<float>(elig[e]);
+      gn2 += static_cast<double>(upd) * upd;
+      w_[e] -= upd;
       w_[e] = std::clamp(w_[e], -cfg_.w_max, cfg_.w_max);
       if (!syn_sign_.empty())                    // Dale: never let the sign flip
         w_[e] = (syn_sign_[e] > 0) ? std::max(0.0f, w_[e]) : std::min(0.0f, w_[e]);
     }
+  dbg_sum_gn_ += std::sqrt(gn2); dbg_sumsq_gn_ += gn2; ++dbg_n_;
+}
+
+Trainer::RewardDiag Trainer::reward_diag() const {
+  RewardDiag d; d.n = dbg_n_;
+  if (dbg_n_ > 0) {
+    const double na = static_cast<double>(dbg_n_);
+    const double ma = dbg_sum_adv_ / na;
+    d.adv_var = std::max(0.0, dbg_sumsq_adv_ / na - ma * ma);
+    d.entropy = dbg_sum_ent_ / na;
+    d.grad_mean = dbg_sum_gn_ / na;
+    d.grad_var = std::max(0.0, dbg_sumsq_gn_ / na - d.grad_mean * d.grad_mean);
+  }
+  return d;
+}
+
+void Trainer::reset_diag() {
+  dbg_sum_adv_ = dbg_sumsq_adv_ = dbg_sum_ent_ = dbg_sum_gn_ = dbg_sumsq_gn_ = 0.0;
+  dbg_n_ = 0;
 }
 
 void Trainer::mirror_step() {

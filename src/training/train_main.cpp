@@ -269,8 +269,19 @@ int main(int argc, char** argv) {
     Trainer trainer(g, cfg);
     std::printf("%5d %8s %10.3f %9.3f %12s %13s\n", 0, "-",
                 trainer.evaluate(train), trainer.evaluate(test), "-", "-");
-    for (int e = 1; e <= o.epochs; ++e)
-      log_epoch(e, trainer.train_epoch(train, test, e));
+    EpochStats last;
+    for (int e = 1; e <= o.epochs; ++e) {
+      if (e == o.epochs) trainer.reset_diag();   // diagnostics from the converged (last) epoch only
+      last = trainer.train_epoch(train, test, e);
+      log_epoch(e, last);
+    }
+    // Rung-0 diagnostics: REINFORCE-variance signatures for the reward x structure confound test.
+    const auto d = trainer.reward_diag();
+    const double firing = (train.size() && g.num_neurons && o.num_steps)
+        ? static_cast<double>(last.spikes) / (static_cast<double>(train.size()) * g.num_neurons * o.num_steps)
+        : 0.0;
+    std::printf("DIAG reward_mode=%d test_acc=%.4f adv_var=%.6g entropy=%.4f grad_mean=%.6g grad_var=%.6g firing=%.5f n=%lld\n",
+                cfg.reward_mode ? 1 : 0, last.test_acc, d.adv_var, d.entropy, d.grad_mean, d.grad_var, firing, d.n);
   }
   if (!o.log_csv.empty()) std::printf("wrote %s\n", o.log_csv.c_str());
   return 0;

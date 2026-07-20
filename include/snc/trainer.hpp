@@ -97,6 +97,14 @@ class Trainer {
   const std::vector<float>& weights() const { return w_; }
   void set_weights(const std::vector<float>& w);  // size must == num_synapses
 
+  // Rung-0 diagnostics (roadmap-v4 / rung-c-scope): per-sample REINFORCE-variance
+  // signatures accumulated during train_epoch -- reward-advantage variance, policy
+  // entropy, and the gradient-noise scale (mean / var of the applied update's L2 norm).
+  // Used to test whether a structural arm's reward-tax tracks its gradient variance.
+  struct RewardDiag { double adv_var = 0, entropy = 0, grad_mean = 0, grad_var = 0; long long n = 0; };
+  RewardDiag reward_diag() const;
+  void reset_diag();
+
   // Activity statistics consumed by the structural update. Accumulated during
   // train_epoch (not evaluate); indexed by current-graph synapse / neuron id.
   const std::vector<long long>& syn_deliveries() const { return syn_deliv_; }
@@ -123,6 +131,9 @@ class Trainer {
   std::vector<float> B_syn_;           // layerwise mode: per-synapse feedback weight (fixed or mirrored)
   std::mt19937_64 action_rng_;         // samples actions in reward_mode
   float reward_baseline_ = 0.0f;       // EMA reward (neuromodulator reference)
+  // Rung-0 diagnostic accumulators (per-sample, reset via reset_diag()).
+  double dbg_sum_adv_ = 0, dbg_sumsq_adv_ = 0, dbg_sum_ent_ = 0, dbg_sum_gn_ = 0, dbg_sumsq_gn_ = 0;
+  long long dbg_n_ = 0;
 
   // Channel -> input neuron ids, resolved once for fast injection.
   std::vector<std::vector<int>> chan_to_neurons_;
