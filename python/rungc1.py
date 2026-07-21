@@ -84,6 +84,11 @@ def main():
           f"(surviving fraction = {frac:.2f})")
     print("  KILL (confound) if the excess collapses to ~0 at L2 (reward advantage was variance).")
     print("  GO   (real prior) if beta_struct(L2) stays well above beta_struct(sup).")
+    print("  *** CONFOUND (see docs/rung-c1-results.md): the exact-PG delta is p_label-scaled, so at a")
+    print("      FIXED lr the weaker arm gets a throttled effective step and UNDERTRAINS -- a large L2")
+    print("      excess here can be undertraining, not a landscape prior. The decisive test is")
+    print("      MATCH-TO-CONVERGENCE (per-arm lr/epochs): random-sparse then recovers to its supervised")
+    print("      ceiling and the excess collapses => NO-GO. Do not read this excess without that control.")
 
 
 if __name__ == "__main__":

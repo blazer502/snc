@@ -122,6 +122,13 @@ the structural CI includes 0; or the "delayed" task measures as a disguised band
   `β_struct`→0 at L2 even on bandit (reproducing e-prop→BPTT), KILL here for ~1 GPU-day without
   ever building the delayed task.** If it *survives* at L2 on bandit, that is the green light to
   pay for the real task.
+  > **EXECUTED — NO-GO ([rung-c1-results.md](rung-c1-results.md)).** β_struct *looked* like it grew
+  > at low variance (+0.04→+0.18), but the exact-PG gradient is `p_label`-scaled, so at fixed lr the
+  > weaker arm undertrains. **Match-to-convergence collapses β_struct(L2) to the supervised gap
+  > (+0.05 ≈ +0.04)** → the reward advantage is optimization difficulty + variance amplification, not
+  > a learnability prior. The reward-learnability axis closes; the delayed task (Rung 2) is **not**
+  > warranted. Structure buys reward-optimization *convergence speed* (an efficiency effect), not
+  > final reward-learnability.
 - **Rung 2 — medium, only if Rung 1 survives.** Build the genuine un-shaped terminal-reward task
   (the scout's **terminal-reward-only corridor / T-maze on the existing Nursery** — ~150 python
   lines on existing parts), full frozen-topology panel + dense non-structural frontier, L0/L1, ≥10
