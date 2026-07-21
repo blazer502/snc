@@ -200,24 +200,46 @@ void Trainer::apply_update(const std::vector<double>& elig,
     if (p[k] > 0.0f) H -= static_cast<double>(p[k]) * std::log(static_cast<double>(p[k]));
   dbg_sum_ent_ += H;
 
-  // Output learning signal delta_k.
+  // Output learning signal delta_k. Reward modes all optimise the SAME objective E[R]
+  // (R = 1[action == label]); they differ only in the VARIANCE of the gradient estimate
+  // (Rung-1 variance ladder). w -= lr*delta*E is REINFORCE ascent (label only scores an
+  // action -- no target vector).
   std::vector<float> delta(classes_);
   if (cfg_.reward_mode) {
-    // Three-factor rule: sample an action a ~ softmax(counts), get scalar reward
-    // R = 1[a == label], and use the reward advantage (R - baseline) as the
-    // neuromodulator. delta = (R - b) * (p - onehot(a)) makes w -= lr*delta*E a
-    // REINFORCE ascent: actions better than baseline are reinforced. The label
-    // is only used to score the action -- there is no per-output target vector.
     std::uniform_real_distribution<float> u(0.0f, 1.0f);
-    float r = u(action_rng_), cdf = 0.0f;
-    int a = classes_ - 1;
-    for (int k = 0; k < classes_; ++k) { cdf += p[k]; if (r <= cdf) { a = k; break; } }
-    const float R = (a == label) ? 1.0f : 0.0f;
-    const float adv = R - reward_baseline_;
-    for (int k = 0; k < classes_; ++k) delta[k] = adv * (p[k] - (k == a ? 1.0f : 0.0f));
-    dbg_sum_adv_ += adv; dbg_sumsq_adv_ += static_cast<double>(adv) * adv;   // Rung-0: adv variance
-    reward_baseline_ = cfg_.reward_baseline_decay * reward_baseline_ +
-                       (1.0f - cfg_.reward_baseline_decay) * R;
+    auto sample = [&]() { float r = u(action_rng_), cdf = 0.0f;
+      for (int k = 0; k < classes_; ++k) { cdf += p[k]; if (r <= cdf) return k; } return classes_ - 1; };
+    if (cfg_.reward_estimator == 2) {
+      // L2 -- exact policy gradient: delta_k = p_label*(p_k - 1[k==label]). Deterministic,
+      // zero action-sampling variance (the supervised gradient scaled by current reward p_label).
+      const float pl = p[label];
+      for (int k = 0; k < classes_; ++k) delta[k] = pl * (p[k] - (k == label ? 1.0f : 0.0f));
+    } else if (cfg_.reward_estimator == 1) {
+      // L1 -- RLOO: M actions, leave-one-out baseline b_m = (sum_j R_j - R_m)/(M-1); same PG,
+      // lower variance, no learned critic and no bias.
+      const int M = std::max(2, cfg_.reward_samples);
+      std::vector<int> acts(M); std::vector<float> Rm(M); float sumR = 0.0f;
+      for (int m = 0; m < M; ++m) { acts[m] = sample(); Rm[m] = (acts[m] == label) ? 1.0f : 0.0f; sumR += Rm[m]; }
+      for (int k = 0; k < classes_; ++k) delta[k] = 0.0f;
+      double advsum = 0.0;
+      for (int m = 0; m < M; ++m) {
+        const float adv = Rm[m] - (sumR - Rm[m]) / (M - 1);
+        advsum += adv;
+        for (int k = 0; k < classes_; ++k) delta[k] += adv * (p[k] - (k == acts[m] ? 1.0f : 0.0f));
+      }
+      for (int k = 0; k < classes_; ++k) delta[k] /= static_cast<float>(M);
+      const double madv = advsum / M;
+      dbg_sum_adv_ += madv; dbg_sumsq_adv_ += madv * madv;
+    } else {
+      // L0 -- single-sample REINFORCE + EMA baseline (the current worst-case variance).
+      const int a = sample();
+      const float R = (a == label) ? 1.0f : 0.0f;
+      const float adv = R - reward_baseline_;
+      for (int k = 0; k < classes_; ++k) delta[k] = adv * (p[k] - (k == a ? 1.0f : 0.0f));
+      dbg_sum_adv_ += adv; dbg_sumsq_adv_ += static_cast<double>(adv) * adv;
+      reward_baseline_ = cfg_.reward_baseline_decay * reward_baseline_ +
+                         (1.0f - cfg_.reward_baseline_decay) * R;
+    }
   } else {
     for (int k = 0; k < classes_; ++k) delta[k] = p[k] - (k == label ? 1.0f : 0.0f);
   }

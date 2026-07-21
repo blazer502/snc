@@ -53,6 +53,8 @@ struct Options {
   float inhib = 0.2f;
   float feedback = 1.0f;
   int reward_mode = 0;               // 1 => three-factor reward-modulated learning
+  int reward_estimator = 0;          // Rung-1 variance ladder: 0=L0 EMA, 1=L1 RLOO, 2=L2 exact PG
+  int reward_samples = 8;            // M for RLOO (L1)
   int mirror = 0;                    // 1 => learn the DFA feedback via weight mirror (Akrout)
   float mirror_lr = 0.01f;
   float mirror_decay = 0.01f;
@@ -125,6 +127,8 @@ Options parse(int argc, char** argv) {
     if (arg_v(i, argc, argv, "--inhib", o.inhib)) continue;
     if (arg_v(i, argc, argv, "--feedback", o.feedback)) continue;
     if (arg_v(i, argc, argv, "--reward-mode", o.reward_mode)) continue;
+    if (arg_v(i, argc, argv, "--reward-estimator", o.reward_estimator)) continue;
+    if (arg_v(i, argc, argv, "--reward-samples", o.reward_samples)) continue;
     if (arg_v(i, argc, argv, "--mirror", o.mirror)) continue;
     if (arg_v(i, argc, argv, "--mirror-lr", o.mirror_lr)) continue;
     if (arg_v(i, argc, argv, "--mirror-decay", o.mirror_decay)) continue;
@@ -220,6 +224,8 @@ int main(int argc, char** argv) {
   cfg.feedback_scale = o.feedback;
   cfg.train_hidden = (o.train_mode != "readout");
   cfg.reward_mode = (o.reward_mode != 0);
+  cfg.reward_estimator = o.reward_estimator;
+  cfg.reward_samples = o.reward_samples;
   cfg.mirror = (o.mirror != 0);
   cfg.mirror_lr = o.mirror_lr;
   cfg.mirror_decay = o.mirror_decay;

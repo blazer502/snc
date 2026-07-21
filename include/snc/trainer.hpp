@@ -69,6 +69,14 @@ struct TrainConfig {
   // (REINFORCE). The brain's dopamine-gated rule; needs no target vector.
   bool reward_mode = false;
   float reward_baseline_decay = 0.99f; // EMA decay for the reward baseline
+  // Rung-1 variance ladder (rung-c-scope): the REINFORCE gradient estimator, same reward
+  // objective E[R], at decreasing variance. 0 = single-sample + EMA baseline (L0, current);
+  // 1 = RLOO with `reward_samples` action samples + leave-one-out baseline (L1); 2 = exact
+  // policy gradient delta_k = p_label*(p_k - 1[k==label]) -- deterministic, zero action-
+  // sampling variance (L2, the variance->0 anchor). Used to test whether the structural
+  // reward advantage survives as variance -> 0 (confound) or persists (real prior).
+  int reward_estimator = 0;
+  int reward_samples = 8;               // M for RLOO (L1)
   uint64_t seed = 1;
 };
 
